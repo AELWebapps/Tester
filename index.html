@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en-HK">
+<head>
+  <meta charset="utf-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>Photo Record Generator</title>
+
+  <style>
+    :root {
+      color-scheme: light;
+
+      font-family:
+        Inter,
+        "Segoe UI",
+        "Microsoft JhengHei",
+        "PingFang HK",
+        Arial,
+        sans-serif;
+
+      background: #f4f7fb;
+      color: #263548;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+
+      background:
+        linear-gradient(
+          145deg,
+          #eef4fb,
+          #ffffff
+        );
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .app-shell {
+      width: min(
+        1100px,
+        calc(100% - 32px)
+      );
+
+      margin: 0 auto;
+      padding: 48px 0 72px;
+    }
+
+    .page-header {
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      margin: 0;
+
+      color: #1570a6;
+
+      font-size: 0.78rem;
+      font-weight: 800;
+
+      letter-spacing: 0.08em;
+    }
+
+    h1,
+    h2 {
+      color: #102a43;
+    }
+
+    h1 {
+      margin: 4px 0 12px;
+
+      font-size:
+        clamp(
+          2rem,
+          5vw,
+          3.5rem
+        );
+    }
+
+    h2 {
+      margin: 2px 0 0;
+    }
+
+    .intro {
+      max-width: 780px;
+      margin-bottom: 0;
+
+      color: #526b82;
+      line-height: 1.6;
+    }
+
+    .panel {
+      margin-top: 20px;
+      padding: 24px;
+
+      border: 1px solid #cad7e3;
+      border-radius: 16px;
+
+      background:
+        rgba(
+          255,
+          255,
+          255,
+          0.94
+        );
+
+      box-shadow:
+        0 14px 38px
+        rgba(
+          23,
+          54,
+          83,
+          0.08
+        );
+    }
+
+    label {
+      display: grid;
+      gap: 8px;
+
+      font-weight: 700;
+    }
+
+    input[type="text"],
+    input[type="date"],
+    input[type="file"],
+    select {
+      width: 100%;
+      padding: 12px 14px;
+
+      border: 1px solid #aebfd0;
+      border-radius: 9px;
+
+      background: #ffffff;
+      color: #263548;
+    }
+
+    input:focus-visible,
+    button:focus-visible {
+      outline: 3px solid
+        rgba(
+          21,
+          112,
+          166,
+          0.25
+        );
+
+      outline-offset: 2px;
+    }
+
+    .field-grid {
+      display: grid;
+
+      grid-template-columns:
+        repeat(
+          2,
+          minmax(0, 1fr)
+        );
+
+      gap: 18px;
+      margin-top: 18px;
+    }
+
+
+    .field-full-width { grid-column: 1 / -1; }
+    #serviceDates { display: grid; gap: 8px; }
+    .service-date-row { display: flex; gap: 8px; align-items: center; }
+    .service-date-input { flex: 1; }
+    .service-date-row button { flex: 0 0 auto; white-space: nowrap; }
+    .dual-section-fields {
+      display: none;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+      padding: 14px;
+      border: 1px solid #b7d7ea;
+      border-radius: 10px;
+      background: #fff;
+    }
+    .dual-section-fields.active { display: grid; }
+    .dual-section-fields p { grid-column: 1 / -1; margin: 0; color: #60758a; }
+    .photo-section-select { width: 100%; margin-top: 8px; }
+    .mode-divider { height: 1px; margin: 12px 0; background: #cfe3ef; }
+    /*
+     * Layout Modes
+     */
+
+    .mode-panel {
+      margin-top: 22px;
+      padding: 16px;
+
+      border: 1px solid #b7d7ea;
+      border-radius: 12px;
+
+      background: #eef8fd;
+    }
+
+    .mode-switch {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+
+      cursor: pointer;
+    }
+
+    .mode-switch input {
+      width: 22px;
+      height: 22px;
+      margin: 0;
+
+      accent-color: #1570a6;
+      cursor: pointer;
+    }
+
+    .mode-switch span {
+      color: #102a43;
+      font-weight: 800;
+    }
+
+    #modeDescription {
+      margin: 8px 0 0 34px;
+
+      color: #60758a;
+
+      font-size: 0.92rem;
+      font-weight: 500;
+      line-height: 1.45;
+    }
+
+    /*
+     * 相片拖放區
+     */
+
+    .drop-zone {
+      display: grid;
+      place-items: center;
+
+      min-height: 180px;
+      margin-top: 22px;
+      padding: 24px;
+
+      border: 2px dashed #1570a6;
+      border-radius: 14px;
+
+      background: #eef8fd;
+      text-align: center;
+
+      cursor: pointer;
+
+      transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        transform 150ms ease;
+    }
+
+    .drop-zone:hover {
+      background: #e1f3fc;
+    }
+
+    .drop-zone.dragging {
+      border-color: #0c527d;
+      background: #d1ecf9;
+
+      transform:
+        translateY(-2px);
+    }
+
+    .drop-zone strong {
+      color: #102a43;
+      font-size: 1.15rem;
+    }
+
+    .drop-zone span {
+      color: #60758a;
+      font-weight: 500;
+    }
+
+    .drop-zone input {
+      max-width: 360px;
+      margin-top: 8px;
+    }
+
+    /*
+     * 相片預覽區
+     */
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    #photoCount {
+      display: inline-flex;
+      align-items: center;
+
+      min-height: 34px;
+      padding: 6px 12px;
+
+      border-radius: 999px;
+
+      background: #e6f3fa;
+      color: #0c527d;
+
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+
+    .preview-grid {
+      display: grid;
+
+      grid-template-columns:
+        repeat(
+          auto-fill,
+          minmax(210px, 1fr)
+        );
+
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    .photo-card {
+      overflow: hidden;
+
+      border: 1px solid #cad7e3;
+      border-radius: 12px;
+
+      background: #ffffff;
+
+      box-shadow:
+        0 8px 22px
+        rgba(
+          23,
+          54,
+          83,
+          0.07
+        );
+    }
+
+    .photo-card img {
+      display: block;
+
+      width: 100%;
+      aspect-ratio: 4 / 3;
+
+      object-fit: contain;
+
+      background: #e8eef5;
+    }
+
+    .photo-body {
+      padding: 12px;
+    }
+
+    .photo-body strong {
+      display: block;
+      color: #102a43;
+    }
+
+    .photo-body p {
+      min-height: 34px;
+      margin: 6px 0;
+
+      color: #60758a;
+
+      font-size: 0.85rem;
+      line-height: 1.3;
+    }
+
+    .photo-body input {
+      width: 100%;
+      margin: 8px 0 10px;
+      padding: 10px;
+
+      border: 1px solid #aebfd0;
+      border-radius: 8px;
+    }
+
+    .photo-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+
+      margin: 0;
+      padding: 36px 20px;
+
+      border: 1px dashed #cad7e3;
+      border-radius: 12px;
+
+      color: #60758a;
+      text-align: center;
+    }
+
+    /*
+     * 按鈕
+     */
+
+    button {
+      border: 0;
+      border-radius: 9px;
+
+      padding: 12px 18px;
+
+      background: #1570a6;
+      color: #ffffff;
+
+      font-weight: 800;
+      cursor: pointer;
+
+      transition:
+        background-color 150ms ease,
+        transform 150ms ease,
+        opacity 150ms ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #0f5e8e;
+
+      transform:
+        translateY(-1px);
+    }
+
+    button.secondary {
+      background: #526b82;
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: #40586d;
+    }
+
+    button.small {
+      padding: 8px 10px;
+      font-size: 0.85rem;
+    }
+
+    button.danger {
+      background: #a83232;
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: #872626;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+
+      margin-top: 24px;
+    }
+
+    /*
+     * 狀態訊息
+     */
+
+    .status {
+      min-height: 26px;
+      margin: 18px 0 0;
+
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    /*
+     * 模式說明
+     */
+
+    .information {
+      margin-top: 28px;
+      padding: 18px 20px;
+
+      border-left: 4px solid #1570a6;
+      border-radius: 8px;
+
+      background: #edf7fc;
+    }
+
+    .information h2 {
+      margin: 0 0 8px;
+
+      font-size: 1.05rem;
+    }
+
+    .information ul {
+      margin: 0;
+      padding-left: 22px;
+
+      color: #526b82;
+      line-height: 1.6;
+    }
+
+    /*
+     * 手機版面
+     */
+
+    @media (max-width: 680px) {
+      .app-shell {
+        width:
+          min(
+            100% - 20px,
+            1100px
+          );
+
+        padding-top: 28px;
+      }
+
+      .panel {
+        padding: 18px;
+      }
+
+      .field-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .actions {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .actions button {
+        width: 100%;
+      }
+
+      #modeDescription {
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app-shell">
+    <header class="page-header">
+      <p class="eyebrow">
+        Browser-based Word Report Generator
+      </p>
+
+      <h1>
+        Photo Record Generator
+      </h1>
+
+      <p class="intro">Select a Word template and upload photos. Reorder photos, edit captions, choose a page layout, and download the completed Word report.</p>
+    </header>
+
+    <!-- Report Settings -->
+    <section
+      class="panel"
+      aria-labelledby="reportSettingsHeading"
+    >
+      <p class="eyebrow">
+        Step 1
+      </p>
+
+      <h2 id="reportSettingsHeading">
+        Report Settings
+      </h2>
+
+      <label>
+        Word Template
+
+        <input
+          id="templateInput"
+          type="file"
+          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        >
+      </label>
+
+      <div class="field-grid">
+        <label>
+          Service Date
+
+          <div id="serviceDates">
+            <div class="service-date-row">
+              <input id="serviceDate" class="service-date-input" type="date">
+              <button id="addServiceDateButton" class="small" type="button">+ Add Date</button>
+            </div>
+          </div>
+        </label>
+
+        <label>
+          Location
+
+          <input
+            id="location"
+            type="text"
+            placeholder="e.g. Pump Room A"
+            autocomplete="off"
+          >
+        </label>
+
+        <label class="field-full-width">
+          Supporting Photos
+          <input
+            id="supportingPhotos"
+            type="text"
+            placeholder="Enter supporting document name or reference"
+            autocomplete="off"
+          >
+        </label>
+      </div>
+
+      <div id="dualSectionFields" class="dual-section-fields" aria-hidden="true">
+        <p><strong>Air-compressor mode:</strong> the first two service dates are used for Section 1 (AC-1MF-01) and Section 2 (AC-2MF-01). Assign every photo to its section in Step 3.</p>
+        <label>
+          Section 1 Location
+          <input id="section1Location" type="text" placeholder="e.g. Vehicle Examination Complex AC-1MF-01" autocomplete="off">
+        </label>
+        <label>
+          Section 2 Location
+          <input id="section2Location" type="text" placeholder="e.g. Vehicle Examination Complex AC-2MF-01" autocomplete="off">
+        </label>
+      </div>
+
+      <!-- Layout Modes -->
+      <div class="mode-panel">
+        <label class="mode-switch">
+          <input
+            id="fitOnePageMode"
+            type="checkbox"
+          >
+
+          <span>
+            Place all photos on one page
+          </span>
+        </label>
+
+        <label class="mode-switch">
+          <input
+            id="sixPhotosPerPageMode"
+            type="checkbox"
+          >
+
+          <span>
+            6 photos per page
+          </span>
+        </label>
+
+        <label class="mode-switch">
+          <input id="fourPhotosPerPageMode" type="checkbox">
+          <span>4 photos per page</span>
+        </label>
+
+        <div class="mode-divider"></div>
+
+        <label class="mode-switch">
+          <input id="dualSectionMode" type="checkbox">
+          <span>Air compressor: two equipment sections</span>
+        </label>
+
+        <p id="modeDescription">
+          Standard mode: up to 9 photos per page.
+        </p>
+      </div>
+    </section>
+
+    <!-- 上載相片 -->
+    <section
+      class="panel"
+      aria-labelledby="photoUploadHeading"
+    >
+      <p class="eyebrow">
+        Step 2
+      </p>
+
+      <h2 id="photoUploadHeading">
+        Add Photos
+      </h2>
+
+      <label
+        class="drop-zone"
+        id="dropZone"
+      >
+        <strong>
+          Drag and drop photos here
+        </strong>
+
+        <span>
+          or select JPG, JPEG or PNG files
+        </span>
+
+        <input
+          id="photoInput"
+          type="file"
+          accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+          multiple
+        >
+      </label>
+    </section>
+
+    <!-- 檢視相片 -->
+    <section
+      class="panel"
+      aria-labelledby="photoReviewHeading"
+    >
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">
+            Step 3
+          </p>
+
+          <h2 id="photoReviewHeading">
+            Review Selected Photos
+          </h2>
+        </div>
+
+        <span
+          id="photoCount"
+          aria-live="polite"
+        >
+          0 photos selected
+        </span>
+      </div>
+
+      <div
+        id="previewGrid"
+        class="preview-grid"
+      >
+        <p class="empty-state">
+          No photos selected.
+        </p>
+      </div>
+    </section>
+
+    <!-- 操作按鈕 -->
+    <section
+      class="actions"
+      aria-label="Report actions"
+    >
+      <button
+        id="clearButton"
+        class="secondary"
+        type="button"
+      >
+        Clear Photos
+      </button>
+
+      <button
+        id="generateButton"
+        type="button"
+      >
+        Generate Word Report
+      </button>
+    </section>
+
+    <p
+      id="status"
+      class="status"
+      role="status"
+      aria-live="polite"
+    ></p>
+
+    <!-- 版面配置說明 -->
+    <aside class="information">
+      <h2>
+        Layout Modes
+      </h2>
+
+      <ul>
+        <li>
+          <strong>Standard mode:</strong>
+          Up to 9 photos are placed on each photo page. Additional pages repeat the Supporting Photos reference, service date and location.
+        </li>
+
+        <li>
+          <strong>Place all photos on one page:</strong>
+          The application automatically calculates rows, columns and photo sizes to place all selected photos on one page.
+        </li>
+        <li>
+          <strong>Air compressor: two equipment sections:</strong>
+          Uses two service dates and two separately assigned photo sets with the prepared air-compressor template. This can be combined with any photo layout.
+        </li>
+      </ul>
+    </aside>
+  </main>
+
+  <!-- Local JSZip first; silent CDN fallback when online. -->
+  <script src="./jszip.min.js"></script>
+  <script>
+    async function ensureJSZip() {
+      if (typeof window.JSZip !== "undefined") return true;
+      if (!navigator.onLine) return false;
+      try {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+          script.async = true;
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.appendChild(script);
+        });
+        return typeof window.JSZip !== "undefined";
+      } catch (error) {
+        console.error("Online JSZip fallback failed:", error);
+        return false;
+      }
+    }
+
+    async function startPhotoRecordApp() {
+      await ensureJSZip();
+      if (document.querySelector('script[data-photo-record-app]')) return;
+      const script = document.createElement("script");
+      script.src = "./app.js";
+      script.dataset.photoRecordApp = "true";
+      document.body.appendChild(script);
+    }
+
+    startPhotoRecordApp();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(error =>
+          console.error("Service Worker registration failed:", error)
+        );
+      });
+    }
+  </script>
+</body>
+</html>
