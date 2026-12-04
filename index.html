@@ -1,807 +1,305 @@
 <!doctype html>
-<html lang="en-HK">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  >
-
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b78b5">
   <title>Photo Record Generator</title>
-
   <style>
     :root {
       color-scheme: light;
-
-      font-family:
-        Inter,
-        "Segoe UI",
-        "Microsoft JhengHei",
-        "PingFang HK",
-        Arial,
-        sans-serif;
-
-      background: #f4f7fb;
-      color: #263548;
+      --navy: #082b4c;
+      --blue: #087bb8;
+      --blue-dark: #056596;
+      --blue-soft: #e9f6fd;
+      --line: #cbddea;
+      --surface: #ffffff;
+      --background: #f2f7fb;
+      --muted: #5d7387;
+      --danger: #b93232;
+      --shadow: 0 14px 34px rgba(8, 43, 76, 0.09);
     }
 
-    * {
-      box-sizing: border-box;
-    }
-
+    * { box-sizing: border-box; }
     body {
-      min-height: 100vh;
       margin: 0;
-
-      background:
-        linear-gradient(
-          145deg,
-          #eef4fb,
-          #ffffff
-        );
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--navy);
+      background: linear-gradient(180deg, #eaf5fc 0, var(--background) 300px);
     }
-
-    button,
-    input {
-      font: inherit;
-    }
-
-    .app-shell {
-      width: min(
-        1100px,
-        calc(100% - 32px)
-      );
-
-      margin: 0 auto;
-      padding: 48px 0 72px;
-    }
-
-    .page-header {
-      margin-bottom: 28px;
-    }
-
-    .eyebrow {
-      margin: 0;
-
-      color: #1570a6;
-
-      font-size: 0.78rem;
-      font-weight: 800;
-
-      letter-spacing: 0.08em;
-    }
-
-    h1,
-    h2 {
-      color: #102a43;
-    }
-
-    h1 {
-      margin: 4px 0 12px;
-
-      font-size:
-        clamp(
-          2rem,
-          5vw,
-          3.5rem
-        );
-    }
-
-    h2 {
-      margin: 2px 0 0;
-    }
-
-    .intro {
-      max-width: 780px;
-      margin-bottom: 0;
-
-      color: #526b82;
-      line-height: 1.6;
-    }
-
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: 0.55; }
+    .app-shell { width: min(1120px, calc(100% - 28px)); margin: 0 auto; padding: 42px 0 60px; }
+    .page-header { padding: 4px 4px 18px; }
+    .eyebrow { margin: 0 0 7px; color: var(--blue); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 9px; font-size: clamp(2rem, 5vw, 3.25rem); letter-spacing: -0.04em; }
+    h2 { margin-bottom: 20px; font-size: 1.42rem; }
+    h3 { margin-bottom: 10px; font-size: 1rem; }
+    .intro, .muted { color: var(--muted); }
+    .intro { max-width: 760px; line-height: 1.55; }
     .panel {
       margin-top: 20px;
       padding: 24px;
-
-      border: 1px solid #cad7e3;
-      border-radius: 16px;
-
-      background:
-        rgba(
-          255,
-          255,
-          255,
-          0.94
-        );
-
-      box-shadow:
-        0 14px 38px
-        rgba(
-          23,
-          54,
-          83,
-          0.08
-        );
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: var(--shadow);
     }
-
-    label {
-      display: grid;
-      gap: 8px;
-
-      font-weight: 700;
-    }
-
-    input[type="text"],
-    input[type="date"],
-    input[type="time"],
-    input[type="file"],
-    select {
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .section-heading h2 { margin-bottom: 0; }
+    label { display: block; font-weight: 750; }
+    input[type="text"], input[type="number"], input[type="date"], input[type="datetime-local"], input[type="file"] {
       width: 100%;
-      padding: 12px 14px;
-
-      border: 1px solid #aebfd0;
-      border-radius: 9px;
-
-      background: #ffffff;
-      color: #263548;
-    }
-
-    input:focus-visible,
-    select:focus-visible,
-    button:focus-visible {
-      outline: 3px solid
-        rgba(
-          21,
-          112,
-          166,
-          0.25
-        );
-
-      outline-offset: 2px;
-    }
-
-    .field-grid {
-      display: grid;
-
-      grid-template-columns:
-        repeat(
-          2,
-          minmax(0, 1fr)
-        );
-
-      gap: 18px;
-      margin-top: 18px;
-    }
-
-
-    .field-full-width { grid-column: 1 / -1; }
-    #serviceDates { display: grid; gap: 8px; }
-    .service-date-row { display: flex; gap: 8px; align-items: center; }
-    .service-date-input { flex: 1; }
-    .service-date-row button { flex: 0 0 auto; white-space: nowrap; }
-    .hidden { display: none !important; }
-    .mode-selector { margin: 18px 0; }
-    .mode-selector select { font-weight: 800; }
-    .mode-fields { margin-top: 18px; }
-    .date-pair-list { display: grid; gap: 12px; }
-    .date-pair-row {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-      gap: 8px;
-      align-items: end;
-      padding: 12px;
-      border: 1px solid #cad7e3;
-      border-radius: 10px;
-      background: #f8fbfd;
-    }
-    .date-pair-row label { font-size: 0.82rem; }
-    .helper { margin: 6px 0 0; color: #60758a; font-size: 0.9rem; font-weight: 500; }
-    .air-section-control { margin-top: 10px; }
-    .section-summary {
-      grid-column: 1 / -1;
-      margin: 8px 0 0;
-      padding: 10px 12px;
-      border-radius: 9px;
-      background: #eef8fd;
-      color: #102a43;
-      font-weight: 800;
-    }
-    @media (max-width: 760px) {
-      .date-pair-row { grid-template-columns: 1fr 1fr; }
-      .date-pair-row button { grid-column: 1 / -1; }
-    }
-    /*
-     * Layout Modes
-     */
-
-    .mode-panel {
-      margin-top: 22px;
-      padding: 16px;
-
-      border: 1px solid #b7d7ea;
-      border-radius: 12px;
-
-      background: #eef8fd;
-    }
-
-    .mode-switch {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-
-      cursor: pointer;
-    }
-
-    .mode-switch input {
-      width: 22px;
-      height: 22px;
-      margin: 0;
-
-      accent-color: #1570a6;
-      cursor: pointer;
-    }
-
-    .mode-switch span {
-      color: #102a43;
-      font-weight: 800;
-    }
-
-    #modeDescription {
-      margin: 8px 0 0 34px;
-
-      color: #60758a;
-
-      font-size: 0.92rem;
-      font-weight: 500;
-      line-height: 1.45;
-    }
-
-    /*
-     * 相片拖放區
-     */
-
-    .drop-zone {
-      display: grid;
-      place-items: center;
-
-      min-height: 180px;
-      margin-top: 22px;
-      padding: 24px;
-
-      border: 2px dashed #1570a6;
-      border-radius: 14px;
-
-      background: #eef8fd;
-      text-align: center;
-
-      cursor: pointer;
-
-      transition:
-        background-color 150ms ease,
-        border-color 150ms ease,
-        transform 150ms ease;
-    }
-
-    .drop-zone:hover {
-      background: #e1f3fc;
-    }
-
-    .drop-zone.dragging {
-      border-color: #0c527d;
-      background: #d1ecf9;
-
-      transform:
-        translateY(-2px);
-    }
-
-    .drop-zone strong {
-      color: #102a43;
-      font-size: 1.15rem;
-    }
-
-    .drop-zone span {
-      color: #60758a;
-      font-weight: 500;
-    }
-
-    .drop-zone input {
-      max-width: 360px;
+      min-height: 48px;
       margin-top: 8px;
+      padding: 10px 12px;
+      color: var(--navy);
+      border: 1px solid #aec8da;
+      border-radius: 11px;
+      background: white;
     }
-
-    /*
-     * 相片預覽區
-     */
-
-    .section-heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    #photoCount {
-      display: inline-flex;
-      align-items: center;
-
-      min-height: 34px;
-      padding: 6px 12px;
-
-      border-radius: 999px;
-
-      background: #e6f3fa;
-      color: #0c527d;
-
-      font-size: 0.9rem;
-      font-weight: 800;
-    }
-
-    .preview-grid {
+    input:focus-visible, button:focus-visible { outline: 3px solid rgba(8, 123, 184, 0.22); outline-offset: 2px; }
+    .report-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 22px; }
+    .report-mode {
       display: grid;
-
-      grid-template-columns:
-        repeat(
-          auto-fill,
-          minmax(210px, 1fr)
-        );
-
-      gap: 16px;
-      margin-top: 20px;
-    }
-
-    .photo-card {
-      overflow: hidden;
-
-      border: 1px solid #cad7e3;
-      border-radius: 12px;
-
-      background: #ffffff;
-
-      box-shadow:
-        0 8px 22px
-        rgba(
-          23,
-          54,
-          83,
-          0.07
-        );
-    }
-
-    .photo-card img {
-      display: block;
-
-      width: 100%;
-      aspect-ratio: 4 / 3;
-
-      object-fit: contain;
-
-      background: #e8eef5;
-    }
-
-    .photo-body {
-      padding: 12px;
-    }
-
-    .photo-body strong {
-      display: block;
-      color: #102a43;
-    }
-
-    .photo-body p {
-      min-height: 34px;
-      margin: 6px 0;
-
-      color: #60758a;
-
-      font-size: 0.85rem;
-      line-height: 1.3;
-    }
-
-    .photo-body input {
-      width: 100%;
-      margin: 8px 0 10px;
-      padding: 10px;
-
-      border: 1px solid #aebfd0;
-      border-radius: 8px;
-    }
-
-    .photo-controls {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .empty-state {
-      grid-column: 1 / -1;
-
-      margin: 0;
-      padding: 36px 20px;
-
-      border: 1px dashed #cad7e3;
-      border-radius: 12px;
-
-      color: #60758a;
-      text-align: center;
-    }
-
-    /*
-     * 按鈕
-     */
-
-    button {
-      border: 0;
-      border-radius: 9px;
-
-      padding: 12px 18px;
-
-      background: #1570a6;
-      color: #ffffff;
-
-      font-weight: 800;
+      grid-template-columns: auto 1fr;
+      gap: 10px;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #fff;
       cursor: pointer;
-
-      transition:
-        background-color 150ms ease,
-        transform 150ms ease,
-        opacity 150ms ease;
     }
-
-    button:hover:not(:disabled) {
-      background: #0f5e8e;
-
-      transform:
-        translateY(-1px);
+    .report-mode:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); box-shadow: 0 0 0 2px rgba(8, 123, 184, 0.1); }
+    .report-mode input { margin-top: 3px; }
+    .report-mode small { display: block; margin-top: 3px; color: var(--muted); font-weight: 500; line-height: 1.4; }
+    .template-area { margin-bottom: 20px; }
+    .template-help { display: block; margin-top: 7px; color: var(--muted); font-size: 0.9rem; font-weight: 500; line-height: 1.45; }
+    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .field-full { grid-column: 1 / -1; }
+    .visit-panel { grid-column: 1 / -1; padding: 17px; border: 1px solid var(--line); border-radius: 14px; background: #f8fbfd; }
+    .visit-toolbar { display: flex; align-items: start; justify-content: space-between; gap: 14px; margin-bottom: 13px; }
+    .visit-toolbar h3 { margin: 0; }
+    .visit-toolbar p { margin: 4px 0 0; }
+    #visitRows { display: grid; gap: 11px; }
+    .visit-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 11px; align-items: end; padding: 12px; border: 1px solid #d7e5ef; border-radius: 12px; background: white; }
+    #serviceDateRows { display: grid; gap: 11px; }
+    .service-date-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 11px; align-items: end; padding: 12px; border: 1px solid #d7e5ef; border-radius: 12px; background: white; }
+    .visit-number { align-self: center; font-weight: 800; }
+    .visit-row label, .service-date-row label { font-size: 0.88rem; }
+    .visit-row input, .service-date-row input { margin-top: 6px; }
+    .small, .primary, .secondary {
+      min-height: 42px;
+      padding: 9px 15px;
+      border: 0;
+      border-radius: 10px;
+      font-weight: 800;
     }
+    .primary, .small { color: white; background: var(--blue); }
+    .primary:hover, .small:hover { background: var(--blue-dark); }
+    .secondary { color: white; background: #526d84; }
+    .danger { color: white; background: var(--danger); }
+    .danger:hover { background: #982929; }
+    .remove-visit { min-width: 42px; padding-inline: 12px; }
+    .layout-panel { margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
+    .page-plan-toolbar { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+    .page-count-field { width: min(220px, 100%); }
+    .page-plan-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 14px; }
+    .page-plan-count { padding: 11px 12px; border: 1px solid #d7e5ef; border-radius: 11px; background: white; }
+    .caption-option { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 0; padding: 13px 14px; border: 1px solid #d7e5ef; border-radius: 11px; background: white; cursor: pointer; }
+    .caption-option input { margin-top: 3px; }
+    .caption-option small { display: block; margin-top: 3px; color: var(--muted); font-weight: 500; line-height: 1.4; }
+    .page-plan-summary { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; color: var(--blue-dark); background: var(--blue-soft); font-weight: 750; }
+    .page-plan-summary.error { color: var(--danger); background: #fff0f0; }
+    .page-plan-summary.warning { color: #754300; background: #fff2ce; }
+    .layout-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+    .layout-option { padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; background: white; cursor: pointer; }
+    .layout-option:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); }
+    .layout-option input { margin-right: 6px; }
+    #modeDescription { margin: 11px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .drop-zone { display: grid; place-items: center; min-height: 180px; padding: 24px; border: 2px dashed var(--blue); border-radius: 15px; text-align: center; background: var(--blue-soft); transition: 0.15s ease; }
+    .drop-zone.dragging { transform: scale(1.008); background: #d8f1ff; }
+    .drop-zone span { margin: 6px 0 12px; color: var(--muted); font-weight: 500; }
+    .drop-zone input { max-width: 420px; background: white; }
+    #photoCount { padding: 7px 12px; border-radius: 999px; color: var(--blue-dark); background: var(--blue-soft); font-weight: 800; }
+    .preview-grid { display: grid; gap: 18px; margin-top: 20px; }
+    .preview-page { overflow: hidden; border: 2px solid #93bdd5; border-radius: 15px; background: #f8fbfd; }
+    .preview-page.unassigned { border-color: #d48b32; background: #fff8ee; }
+    .preview-page.warning { border-color: #d48b32; background: #fff8ee; box-shadow: 0 0 0 2px rgba(212, 139, 50, 0.14); }
+    .preview-page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; color: white; background: var(--blue-dark); }
+    .preview-page.unassigned .preview-page-header { background: #9a5b12; }
+    .preview-page.warning .preview-page-header { background: #9a5b12; }
+    .preview-page-header strong { font-size: 1rem; }
+    .preview-page-header span { font-size: 0.87rem; font-weight: 650; opacity: 0.95; }
+    .preview-page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 14px; padding: 14px; }
+    .photo-card { overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: white; }
+    .photo-card.page-start-photo { box-shadow: 0 0 0 3px #f2b134; }
+    .page-start-badge { display: inline-block; margin: 0 0 8px; padding: 4px 8px; border-radius: 999px; color: #704100; background: #ffe3a1; font-size: 0.75rem; font-weight: 850; }
+    .photo-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #edf3f7; }
+    .photo-body { padding: 11px; }
+    .photo-name { margin: 0 0 10px; color: var(--muted); font-size: 0.84rem; overflow-wrap: anywhere; }
+    .photo-caption-field { display: block; margin: 0 0 10px; color: var(--navy); font-size: 0.84rem; }
+    .photo-caption-field input { min-height: 42px; margin-top: 5px; }
+    .photo-controls { display: flex; gap: 7px; }
+    .photo-controls button { flex: 1; }
+    .empty-state { grid-column: 1 / -1; margin: 0; padding: 40px; border: 1px dashed var(--line); border-radius: 13px; color: var(--muted); text-align: center; }
+    .actions { display: flex; justify-content: flex-end; gap: 11px; margin-top: 20px; }
+    .status { min-height: 24px; margin: 14px 4px 0; color: var(--blue-dark); font-weight: 700; }
+    .status.error { color: var(--danger); }
+    .information { margin-top: 22px; padding: 20px 24px; border-left: 4px solid var(--blue); border-radius: 12px; background: #eaf4fa; }
+    .information h2 { margin-bottom: 10px; font-size: 1.1rem; }
+    .information ul { margin: 0; padding-left: 20px; color: #36566f; line-height: 1.6; }
+    [hidden] { display: none !important; }
 
-    button.secondary {
-      background: #526b82;
+    @media (max-width: 820px) {
+      .field-grid, .report-modes { grid-template-columns: 1fr; }
+      .layout-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .page-plan-toolbar { align-items: stretch; flex-direction: column; }
+      .visit-row { grid-template-columns: 1fr 1fr; }
+      .service-date-row { grid-template-columns: 1fr auto; }
+      .visit-number { grid-column: 1 / -1; }
+      .remove-visit { grid-column: 2; justify-self: end; }
     }
-
-    button.secondary:hover:not(:disabled) {
-      background: #40586d;
-    }
-
-    button.small {
-      padding: 8px 10px;
-      font-size: 0.85rem;
-    }
-
-    button.danger {
-      background: #a83232;
-    }
-
-    button.danger:hover:not(:disabled) {
-      background: #872626;
-    }
-
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-      transform: none;
-    }
-
-    .actions {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 12px;
-
-      margin-top: 24px;
-    }
-
-    /*
-     * 狀態訊息
-     */
-
-    .status {
-      min-height: 26px;
-      margin: 18px 0 0;
-
-      font-weight: 700;
-      line-height: 1.45;
-    }
-
-    /*
-     * 模式說明
-     */
-
-    .information {
-      margin-top: 28px;
-      padding: 18px 20px;
-
-      border-left: 4px solid #1570a6;
-      border-radius: 8px;
-
-      background: #edf7fc;
-    }
-
-    .information h2 {
-      margin: 0 0 8px;
-
-      font-size: 1.05rem;
-    }
-
-    .information ul {
-      margin: 0;
-      padding-left: 22px;
-
-      color: #526b82;
-      line-height: 1.6;
-    }
-
-    /*
-     * 手機版面
-     */
-
-    @media (max-width: 680px) {
-      .app-shell {
-        width:
-          min(
-            100% - 20px,
-            1100px
-          );
-
-        padding-top: 28px;
-      }
-
-      .panel {
-        padding: 18px;
-      }
-
-      .field-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .section-heading {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-
-      .actions {
-        align-items: stretch;
-        flex-direction: column;
-      }
-
-      .actions button {
-        width: 100%;
-      }
-
-      #modeDescription {
-        margin-left: 0;
-      }
+    @media (max-width: 560px) {
+      .app-shell { width: min(100% - 18px, 1120px); padding-top: 24px; }
+      .panel { padding: 18px; border-radius: 14px; }
+      .layout-options, .visit-row, .service-date-row { grid-template-columns: 1fr; }
+      .remove-visit { grid-column: auto; justify-self: stretch; }
+      .visit-toolbar, .section-heading, .actions { align-items: stretch; flex-direction: column; }
+      .actions button { width: 100%; }
     }
   </style>
 </head>
-
 <body>
   <main class="app-shell">
     <header class="page-header">
-      <p class="eyebrow">
-        Browser-based Word Report Generator
-      </p>
-
-      <h1>
-        Photo Record Generator
-      </h1>
-
-      <p class="intro">Select a Word template and upload photos. Reorder photos, edit captions, choose a page layout, and download the completed Word report.</p>
+      <p class="eyebrow">Browser-based Word Report Generator</p>
+      <h1>Photo Record Generator</h1>
+      <p class="intro">Create a standard photo report with one or more service dates, or a completed 1-NGT1 generator-maintenance report with arrival and departure date/time pairs.</p>
     </header>
 
-    <!-- Report Settings -->
-    <section
-      class="panel"
-      aria-labelledby="reportSettingsHeading"
-    >
-      <p class="eyebrow">
-        Step 1
-      </p>
+    <section class="panel" aria-labelledby="settingsHeading">
+      <p class="eyebrow">Step 1</p>
+      <h2 id="settingsHeading">Report Settings</h2>
 
-      <h2 id="reportSettingsHeading">
-        Report Settings
-      </h2>
+      <div class="report-modes" role="radiogroup" aria-label="Report mode">
+        <label class="report-mode">
+          <input id="standardReportMode" name="reportMode" type="radio" value="standard" checked>
+          <span>Standard<small>Use your own DOCX template. Supports the standard photo layouts.</small></span>
+        </label>
+        <label class="report-mode">
+          <input id="ngt1ReportMode" name="reportMode" type="radio" value="1-ngt1">
+          <span>1-NGT1<small>Upload the 1-NGT1.docx generator checklist and photo-record template.</small></span>
+        </label>
+      </div>
 
-      <label class="mode-selector">
-        Report Mode
-        <select id="reportMode">
-          <option value="standard">Standard</option>
-          <option value="ngt1">1-NGT1</option>
-          <option value="air">06 Air Compressor</option>
-        </select>
-      </label>
+      <div class="template-area">
+        <label id="templateUploadArea">Word Template
+          <input id="templateInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+          <span id="templateRequirement" class="template-help">Select a compatible DOCX template from your device.</span>
+        </label>
+      </div>
 
-      <label>
-        Word Template
-        <input
-          id="templateInput"
-          type="file"
-          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        >
-        <span id="templateHint" class="helper">Use Report checklist.docx for Standard mode.</span>
-      </label>
-
-      <div id="standardDateFields" class="mode-fields field-grid">
-        <label class="field-full-width">
-          Service Date
-          <div id="serviceDates">
-            <div class="service-date-row">
-              <input id="serviceDate" class="service-date-input" type="date">
-              <button id="addServiceDateButton" class="small" type="button">+ Add Date</button>
+      <div class="field-grid">
+        <div id="standardDatePanel" class="visit-panel">
+          <div class="visit-toolbar">
+            <div>
+              <h3>Service Date</h3>
+              <p class="muted">Add one or more service dates for the Standard report.</p>
             </div>
+            <button id="addServiceDateButton" class="small" type="button">+ Add Date</button>
           </div>
-        </label>
-      </div>
-
-      <div id="ngt1DateFields" class="mode-fields hidden">
-        <div id="ngt1DatePairs" class="date-pair-list">
-          <div class="date-pair-row">
-            <label>Arrival Date<input class="arrival-date-input" type="date"></label>
-            <label>Arrival Time<input class="arrival-time-input" type="time"></label>
-            <label>Departure Date<input class="departure-date-input" type="date"></label>
-            <label>Departure Time<input class="departure-time-input" type="time"></label>
-            <button id="addNgt1DatePairButton" class="small" type="button">+ Add Date</button>
-          </div>
+          <div id="serviceDateRows"></div>
         </div>
-      </div>
 
-      <div id="airDateFields" class="mode-fields field-grid hidden">
-        <label>
-          Service Date
-          <input id="airServiceDate" type="date">
-        </label>
-        <label>
-          Service Time
-          <input id="airServiceTime" type="time" step="60">
-        </label>
-        <p class="section-summary">The same selected date and time are used for both AC-1MF-01 and AC-2MF-01 reports.</p>
-      </div>
+        <div id="ngt1DatePanel" class="visit-panel" hidden>
+          <div class="visit-toolbar">
+            <div>
+              <h3>Arrival and Departure Dates</h3>
+              <p class="muted">Each click adds one complete arrival/departure pair.</p>
+            </div>
+            <button id="addVisitButton" class="small" type="button">+ Add Date</button>
+          </div>
+          <div id="visitRows"></div>
+        </div>
 
-      <div id="commonReportFields" class="field-grid">
-        <label>
-          Location
-          <input id="location" type="text" placeholder="e.g. Pump Room A" autocomplete="off">
+        <label>Location
+          <input id="location" type="text" placeholder="e.g. NGT1" autocomplete="off">
         </label>
-        <label>
-          Supporting Photos Name
-          <input id="supportingPhotos" type="text" placeholder="Enter supporting photos name" autocomplete="off">
+        <label>Supporting Photos Name
+          <input id="supportingPhotos" type="text" placeholder="Document name or reference" autocomplete="off">
         </label>
       </div>
 
-      <div id="layoutModes" class="mode-panel">
-        <label class="mode-switch">
-          <input id="fitOnePageMode" type="checkbox">
-          <span>Place all photos on one page</span>
-        </label>
-        <label class="mode-switch">
-          <input id="sixPhotosPerPageMode" type="checkbox">
-          <span>6 photos per page</span>
-        </label>
-        <label class="mode-switch">
-          <input id="fourPhotosPerPageMode" type="checkbox">
-          <span>4 photos per page</span>
-        </label>
-        <p id="modeDescription">Standard mode: up to 9 photos per page.</p>
+      <div class="layout-panel">
+        <div id="standardLayoutPanel">
+          <h3>Standard Photo Page Plan</h3>
+          <p class="muted">Optimized for Report checklist.docx. Photos are placed in a visible light-gray Word table grid with minimal cell padding. The app targets at least 6 cm × 6 cm and shows a non-blocking warning when needed.</p>
+          <div class="page-plan-toolbar">
+            <label class="page-count-field">Number of Photo Pages
+              <input id="standardPageCount" type="number" min="1" max="30" value="1" inputmode="numeric">
+            </label>
+            <button id="distributePhotosButton" class="secondary" type="button">Distribute Photos Evenly</button>
+          </div>
+          <div id="standardPageCounts" class="page-plan-counts"></div>
+          <p id="pagePlanSummary" class="page-plan-summary" aria-live="polite"></p>
+          <label class="caption-option">
+            <input id="captionControl" type="checkbox">
+            <span>Add words below individual photos<small>Off by default. When selected, Step 3 shows one optional words field for each photo.</small></span>
+          </label>
+          <p id="captionHelp" class="muted" hidden>Enter optional words in Step 3. The words will appear beneath the matching photo inside its light-gray Word table cell.</p>
+        </div>
+
+        <div id="ngt1LayoutPanel" hidden>
+        <h3>1-NGT1 Photo Layout</h3>
+        <div class="layout-options" role="radiogroup" aria-label="Photo layout">
+          <label class="layout-option"><input name="photoLayout" type="radio" value="standard" checked>Standard</label>
+          <label class="layout-option"><input name="photoLayout" type="radio" value="6">6 per page</label>
+          <label class="layout-option"><input name="photoLayout" type="radio" value="4">4 per page</label>
+          <label class="layout-option"><input name="photoLayout" type="radio" value="one-page">All on one page</label>
+        </div>
+        <p id="modeDescription">Standard layout: up to 9 photos per page.</p>
+        </div>
       </div>
     </section>
 
-    <!-- 上載相片 -->
-    <section
-      class="panel"
-      aria-labelledby="photoUploadHeading"
-    >
-      <p class="eyebrow">
-        Step 2
-      </p>
-
-      <h2 id="photoUploadHeading">
-        Add Photos
-      </h2>
-
-      <label
-        class="drop-zone"
-        id="dropZone"
-      >
-        <strong>
-          Drag and drop photos here
-        </strong>
-
-        <span>
-          or select JPG, JPEG or PNG files
-        </span>
-
-        <input
-          id="photoInput"
-          type="file"
-          accept="image/jpeg,image/png,.jpg,.jpeg,.png"
-          multiple
-        >
+    <section class="panel" aria-labelledby="uploadHeading">
+      <p class="eyebrow">Step 2</p>
+      <h2 id="uploadHeading">Add Photos</h2>
+      <label class="drop-zone" id="dropZone">
+        <strong>Drag and drop photos here</strong>
+        <span>or select JPG, JPEG or PNG files</span>
+        <input id="photoInput" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple>
       </label>
     </section>
 
-    <!-- 檢視相片 -->
-    <section
-      class="panel"
-      aria-labelledby="photoReviewHeading"
-    >
+    <section class="panel" aria-labelledby="reviewHeading">
       <div class="section-heading">
-        <div>
-          <p class="eyebrow">
-            Step 3
-          </p>
-
-          <h2 id="photoReviewHeading">
-            Review Selected Photos
-          </h2>
-        </div>
-
-        <span
-          id="photoCount"
-          aria-live="polite"
-        >
-          0 photos selected
-        </span>
+        <div><p class="eyebrow">Step 3</p><h2 id="reviewHeading">Review Selected Photos</h2></div>
+        <span id="photoCount" aria-live="polite">0 photos selected</span>
       </div>
-
-      <div
-        id="previewGrid"
-        class="preview-grid"
-      >
-        <p class="empty-state">
-          No photos selected.
-        </p>
-      </div>
+      <div id="previewGrid" class="preview-grid"><p class="empty-state">No photos selected.</p></div>
     </section>
 
-    <!-- 操作按鈕 -->
-    <section
-      class="actions"
-      aria-label="Report actions"
-    >
-      <button
-        id="clearButton"
-        class="secondary"
-        type="button"
-      >
-        Clear Photos
-      </button>
-
-      <button
-        id="generateButton"
-        type="button"
-      >
-        Generate Word Report
-      </button>
+    <section class="actions" aria-label="Report actions">
+      <button id="clearButton" class="secondary" type="button">Clear Photos</button>
+      <button id="generateButton" class="primary" type="button">Generate Word Report</button>
     </section>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
 
-    <p
-      id="status"
-      class="status"
-      role="status"
-      aria-live="polite"
-    ></p>
-
-    <!-- 版面配置說明 -->
     <aside class="information">
-      <h2>
-        Layout Modes
-      </h2>
-
+      <h2>Available modes</h2>
       <ul>
-        <li><strong>Standard:</strong> Service date(s), location and supporting-photo name with the selected photo layout.</li>
-        <li><strong>1-NGT1:</strong> Arrival and departure date/time pairs remain available, including the Add Date control.</li>
-        <li><strong>06 Air Compressor:</strong> One shared service date and selectable time are used for both compressor reports. Photos are assigned to AC-1MF-01 or AC-2MF-01, with four photos per page.</li>
-
-        <li>
-          <strong>Place all photos on one page:</strong>
-          The application automatically calculates rows, columns and photo sizes to place all selected photos on one page.
-        </li>
+        <li><strong>Standard:</strong> service dates use D/M/YY. Set exact photos per page; the app targets at least 6 cm × 6 cm and shows a non-blocking warning when needed.</li>
+        <li><strong>Optional words:</strong> select the Step 1 checkbox to show one words field on each Step 3 photo card. It is off by default.</li>
+        <li><strong>1-NGT1:</strong> requires the user to select 1-NGT1.docx and places the first arrival date in the checklist date fields.</li>
+        <li>The photo review groups photos inside visible page boundaries and marks the first photo on every page. Filenames are not printed; optional captions are printed only when enabled.</li>
       </ul>
     </aside>
   </main>
 
-  <!-- Local JSZip first; silent CDN fallback when online. -->
   <script src="./jszip.min.js"></script>
   <script>
     async function ensureJSZip() {
@@ -823,7 +321,7 @@
       }
     }
 
-    async function startPhotoRecordApp() {
+    async function startApp() {
       await ensureJSZip();
       if (document.querySelector('script[data-photo-record-app]')) return;
       const script = document.createElement("script");
@@ -831,14 +329,11 @@
       script.dataset.photoRecordApp = "true";
       document.body.appendChild(script);
     }
-
-    startPhotoRecordApp();
+    startApp();
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(error =>
-          console.error("Service Worker registration failed:", error)
-        );
+        navigator.serviceWorker.register("./sw.js").catch(error => console.error("Service Worker registration failed:", error));
       });
     }
   </script>
