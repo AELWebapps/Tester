@@ -1,4 +1,4 @@
-const CACHE_NAME = "photo-record-v24-three-modes-air-time";
+const CACHE_NAME = "photo-record-v25-tdvec-four-modes";
 
 const APP_FILES = [
   "./",

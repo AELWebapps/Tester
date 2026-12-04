@@ -61,7 +61,7 @@
       background: white;
     }
     input:focus-visible, button:focus-visible { outline: 3px solid rgba(8, 123, 184, 0.22); outline-offset: 2px; }
-    .report-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 22px; }
+    .report-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 22px; }
     .report-mode {
       display: grid;
       grid-template-columns: auto 1fr;
@@ -83,7 +83,7 @@
     .visit-toolbar { display: flex; align-items: start; justify-content: space-between; gap: 14px; margin-bottom: 13px; }
     .visit-toolbar h3 { margin: 0; }
     .visit-toolbar p { margin: 4px 0 0; }
-    #visitRows { display: grid; gap: 11px; }
+    #visitRows, #tdvecVisitRows { display: grid; gap: 11px; }
     .visit-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 11px; align-items: end; padding: 12px; border: 1px solid #d7e5ef; border-radius: 12px; background: white; }
     #serviceDateRows { display: grid; gap: 11px; }
     .service-date-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 11px; align-items: end; padding: 12px; border: 1px solid #d7e5ef; border-radius: 12px; background: white; }
@@ -142,8 +142,7 @@
     .photo-name { margin: 0 0 10px; color: var(--muted); font-size: 0.84rem; overflow-wrap: anywhere; }
     .photo-caption-field { display: block; margin: 0 0 10px; color: var(--navy); font-size: 0.84rem; }
     .photo-caption-field input { min-height: 42px; margin-top: 5px; }
-    .photo-section-field { display: block; margin: 0 0 10px; color: var(--navy); font-size: 0.84rem; }
-    .photo-section-field select { min-height: 42px; margin-top: 5px; }
+    .photo-caption-field select { min-height: 42px; margin-top: 5px; }
     .photo-controls { display: flex; gap: 7px; }
     .photo-controls button { flex: 1; }
     .empty-state { grid-column: 1 / -1; margin: 0; padding: 40px; border: 1px dashed var(--line); border-radius: 13px; color: var(--muted); text-align: center; }
@@ -179,7 +178,7 @@
     <header class="page-header">
       <p class="eyebrow">Browser-based Word Report Generator</p>
       <h1>Photo Record Generator</h1>
-      <p class="intro">Create a Standard photo report, a 1-NGT1 generator-maintenance report, or a two-section 06 Air Compressor report.</p>
+      <p class="intro">Create Standard, 1-NGT1, 06 Air Compressor, and TDVEC Word reports directly in your browser.</p>
     </header>
 
     <section class="panel" aria-labelledby="settingsHeading">
@@ -197,7 +196,11 @@
         </label>
         <label class="report-mode">
           <input id="airReportMode" name="reportMode" type="radio" value="06-air-compressor">
-          <span>06 Air Compressor<small>Two reports in one DOCX, one shared service date/time, and separate photo sections.</small></span>
+          <span>06 Air Compressor<small>One shared service date/time, two compressor photo sections, four photos per page.</small></span>
+        </label>
+        <label class="report-mode">
+          <input id="tdvecReportMode" name="reportMode" type="radio" value="tdvec">
+          <span>TDVEC<small>Four arrival/departure visits, one date per lift-platform checklist, four photos per page.</small></span>
         </label>
       </div>
 
@@ -232,17 +235,34 @@
         </div>
 
         <div id="airDatePanel" class="visit-panel" hidden>
-          <h3>Shared Service Date and Time</h3>
-          <p class="muted">The same value is used for AC-1MF-01 and AC-2MF-01.</p>
-          <label>Service Date and Time
-            <input id="airServiceDateTime" type="datetime-local" step="60">
-          </label>
+          <div class="visit-toolbar">
+            <div>
+              <h3>Service Date and Time</h3>
+              <p class="muted">The same service date and time is used for both compressor reports.</p>
+            </div>
+          </div>
+          <div class="service-date-row">
+            <div class="visit-number">Service</div>
+            <label>Date and Time
+              <input id="airServiceDateTime" type="datetime-local" step="60">
+            </label>
+          </div>
         </div>
 
-        <label id="locationField">Location
+        <div id="tdvecDatePanel" class="visit-panel" hidden>
+          <div class="visit-toolbar">
+            <div>
+              <h3>TDVEC Arrival and Department Dates</h3>
+              <p class="muted">Enter four visits. Each lift-platform checklist receives the arrival date from its matching visit.</p>
+            </div>
+          </div>
+          <div id="tdvecVisitRows"></div>
+        </div>
+
+        <label>Location
           <input id="location" type="text" placeholder="e.g. NGT1" autocomplete="off">
         </label>
-        <label id="supportingPhotosField">Supporting Photos Name
+        <label>Supporting Photos Name
           <input id="supportingPhotos" type="text" placeholder="Document name or reference" autocomplete="off">
         </label>
       </div>
@@ -277,9 +297,9 @@
         <p id="modeDescription">Standard layout: up to 9 photos per page.</p>
         </div>
 
-        <div id="airLayoutPanel" hidden>
-          <h3>06 Air Compressor Photo Layout</h3>
-          <p class="muted">Photos are separated into AC-1MF-01 and AC-2MF-01. Each section uses a fixed 2 × 2 layout with four photos per page.</p>
+        <div id="fixedLayoutPanel" hidden>
+          <h3 id="fixedLayoutTitle">Fixed Photo Layout</h3>
+          <p id="fixedLayoutDescription" class="muted">Photos are placed four per page in a two-column by two-row table.</p>
         </div>
       </div>
     </section>
@@ -314,7 +334,8 @@
         <li><strong>Standard:</strong> service dates use D/M/YY. Set exact photos per page; the app targets at least 6 cm × 6 cm and shows a non-blocking warning when needed.</li>
         <li><strong>Optional words:</strong> select the Step 1 checkbox to show one words field on each Step 3 photo card. It is off by default.</li>
         <li><strong>1-NGT1:</strong> requires the user to select 1-NGT1.docx and places the first arrival date in the checklist date fields.</li>
-        <li><strong>06 Air Compressor:</strong> requires the two-report Air Compressor DOCX, uses one shared service date/time, and creates separate four-photo pages for AC-1MF-01 and AC-2MF-01.</li>
+        <li><strong>06 Air Compressor:</strong> uses one service date/time for both compressor reports and keeps AC-1MF-01 and AC-2MF-01 photos in separate four-photo pages.</li>
+        <li><strong>TDVEC:</strong> fills the report's Arrival and Department boxes, assigns one arrival date to each of the four lift-platform checklists, groups all service dates on photo pages, and prints four photos per page.</li>
         <li>The photo review groups photos inside visible page boundaries and marks the first photo on every page. Filenames are not printed; optional captions are printed only when enabled.</li>
       </ul>
     </aside>
