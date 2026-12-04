@@ -76,6 +76,22 @@
     .report-mode input { margin-top: 3px; }
     .report-mode small { display: block; margin-top: 3px; color: var(--muted); font-weight: 500; line-height: 1.4; }
     .template-area { margin-bottom: 20px; }
+    .template-selector { display: block; font-weight: 750; }
+    .template-picker-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+    .template-picker-row button { flex: 0 0 auto; }
+    .template-selection-name { min-width: 0; color: var(--muted); font-size: 0.92rem; font-weight: 600; overflow-wrap: anywhere; }
+    .template-selection-name.selected { color: var(--blue-dark); }
+    .visually-hidden {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
     .template-help { display: block; margin-top: 7px; color: var(--muted); font-size: 0.9rem; font-weight: 500; line-height: 1.45; }
     .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .field-full { grid-column: 1 / -1; }
@@ -134,6 +150,11 @@
     .preview-page-header strong { font-size: 1rem; }
     .preview-page-header span { font-size: 0.87rem; font-weight: 650; opacity: 0.95; }
     .preview-page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 14px; padding: 14px; }
+    .preview-page-grid.vertical-six-order {
+      grid-template-columns: repeat(2, minmax(205px, 1fr));
+      grid-template-rows: repeat(3, auto);
+      grid-auto-flow: column;
+    }
     .photo-card { overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: white; }
     .photo-card.page-start-photo { box-shadow: 0 0 0 3px #f2b134; }
     .page-start-badge { display: inline-block; margin: 0 0 8px; padding: 4px 8px; border-radius: 999px; color: #704100; background: #ffe3a1; font-size: 0.75rem; font-weight: 850; }
@@ -158,6 +179,7 @@
       .field-grid, .report-modes { grid-template-columns: 1fr; }
       .layout-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .page-plan-toolbar { align-items: stretch; flex-direction: column; }
+      .template-picker-row { align-items: stretch; flex-direction: column; }
       .visit-row { grid-template-columns: 1fr 1fr; }
       .service-date-row { grid-template-columns: 1fr auto; }
       .visit-number { grid-column: 1 / -1; }
@@ -170,6 +192,7 @@
       .remove-visit { grid-column: auto; justify-self: stretch; }
       .visit-toolbar, .section-heading, .actions { align-items: stretch; flex-direction: column; }
       .actions button { width: 100%; }
+      .preview-page-grid.vertical-six-order { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; }
     }
   </style>
 </head>
@@ -205,10 +228,16 @@
       </div>
 
       <div class="template-area">
-        <label id="templateUploadArea">Word Template
-          <input id="templateInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+        <div id="templateUploadArea" class="template-selector">
+          <span>Word Template</span>
+          <div class="template-picker-row">
+            <button id="chooseTemplateButton" class="secondary" type="button">Choose Word Template</button>
+            <span id="templateSelectionName" class="template-selection-name" aria-live="polite">No template selected.</span>
+            <input id="templateInput" class="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" tabindex="-1">
+          </div>
           <span id="templateRequirement" class="template-help">Select a compatible DOCX template from your device.</span>
-        </label>
+          <span class="template-help">On supported browsers, only the Word Template picker reopens in the folder used for the previous DOCX selection. Photo and other file selections are not remembered by the app. Browsers do not expose the full local path to the web page.</span>
+        </div>
       </div>
 
       <div class="field-grid">
@@ -290,7 +319,7 @@
         <h3>1-NGT1 Photo Layout</h3>
         <div class="layout-options" role="radiogroup" aria-label="Photo layout">
           <label class="layout-option"><input name="photoLayout" type="radio" value="standard" checked>Standard</label>
-          <label class="layout-option"><input name="photoLayout" type="radio" value="6">6 per page</label>
+          <label class="layout-option"><input name="photoLayout" type="radio" value="6">6 per page - vertical first</label>
           <label class="layout-option"><input name="photoLayout" type="radio" value="4">4 per page</label>
           <label class="layout-option"><input name="photoLayout" type="radio" value="one-page">All on one page</label>
         </div>
@@ -310,7 +339,7 @@
       <label class="drop-zone" id="dropZone">
         <strong>Drag and drop photos here</strong>
         <span>or select JPG, JPEG or PNG files</span>
-        <input id="photoInput" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple>
+        <input id="photoInput" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple autocomplete="off">
       </label>
     </section>
 
@@ -334,6 +363,7 @@
         <li><strong>Standard:</strong> service dates use D/M/YY. Set exact photos per page; the app targets at least 6 cm × 6 cm and shows a non-blocking warning when needed.</li>
         <li><strong>Optional words:</strong> select the Step 1 checkbox to show one words field on each Step 3 photo card. It is off by default.</li>
         <li><strong>1-NGT1:</strong> requires the user to select 1-NGT1.docx and places the first arrival date in the checklist date fields.</li>
+        <li><strong>Six-photo layout:</strong> uses three rows and two columns, filling Photo 1-3 down the left column before Photo 4-6 down the right column.</li>
         <li><strong>06 Air Compressor:</strong> uses one service date/time for both compressor reports and keeps AC-1MF-01 and AC-2MF-01 photos in separate four-photo pages.</li>
         <li><strong>TDVEC:</strong> fills the report's Arrival and Department boxes, assigns one arrival date to each of the four lift-platform checklists, groups all service dates on photo pages, and prints four photos per page.</li>
         <li>The photo review groups photos inside visible page boundaries and marks the first photo on every page. Filenames are not printed; optional captions are printed only when enabled.</li>

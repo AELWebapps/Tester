@@ -1,7 +1,7 @@
 "use strict";
 
 /*
- * PHOTO RECORD GENERATOR V25 - FOUR MODES INCLUDING TDVEC
+ * PHOTO RECORD GENERATOR V28 - WORD-TEMPLATE-ONLY FOLDER MEMORY
  * Supported placeholders:
  * {{CHECKLIST_DATE}}, {{ARRIVAL_DATE}}, {{DEPARTURE_DATE}},
  * {{ARRIVAL_DATE_TIME}}, {{DEPARTURE_DATE_TIME}}, {{SERVICE_DATE}},
@@ -32,6 +32,8 @@ function initializeApp() {
     tdvecReportMode: document.querySelector("#tdvecReportMode"),
     templateUploadArea: document.querySelector("#templateUploadArea"),
     templateInput: document.querySelector("#templateInput"),
+    chooseTemplateButton: document.querySelector("#chooseTemplateButton"),
+    templateSelectionName: document.querySelector("#templateSelectionName"),
     templateRequirement: document.querySelector("#templateRequirement"),
     standardDatePanel: document.querySelector("#standardDatePanel"),
     serviceDateRows: document.querySelector("#serviceDateRows"),
@@ -82,6 +84,14 @@ function initializeApp() {
   let standardPagePlanManuallyEdited = false;
   let currentPhotoLayoutMetrics = getDefaultPhotoLayoutMetrics();
   let captionsEnabled = false;
+  let selectedTemplateFile = null;
+
+  // Only the Word-template picker receives a stable File System Access API ID.
+  // Chromium uses that ID to reopen the folder used for the previous DOCX
+  // selection. Photo files remain transient and are never written to web
+  // storage or associated with a persistent picker ID by this app.
+  const LAST_TEMPLATE_NAME_KEY = "photoRecordGenerator.lastTemplateName";
+  const TEMPLATE_PICKER_ID = "photo-record-word-template";
 
   elements.addServiceDateButton.addEventListener("click", () => addServiceDateRow(true));
   elements.addVisitButton.addEventListener("click", () => addVisitRow(true));
@@ -99,9 +109,22 @@ function initializeApp() {
     standardPagePlanManuallyEdited = false;
     distributePhotosAcrossStandardPages();
   });
-  elements.templateInput.addEventListener("change", updateTemplateLayoutMetrics);
+  elements.chooseTemplateButton.addEventListener("click", chooseWordTemplate);
+  elements.templateInput.addEventListener("change", () => {
+    const file = elements.templateInput.files[0];
+    if (file) selectTemplateFile(file);
+  });
   elements.captionControl.addEventListener("change", updatePhotoCaptionSetting);
-  elements.photoInput.addEventListener("change", event => safelyAddFiles(event.target.files));
+  elements.photoInput.addEventListener("change", async event => {
+    const input = event.currentTarget;
+    try {
+      await safelyAddFiles(input.files);
+    } finally {
+      // Do not retain a non-template file selection in the input. The photos
+      // already added to the current report remain available in memory only.
+      input.value = "";
+    }
+  });
   elements.clearButton.addEventListener("click", clearPhotos);
   elements.generateButton.addEventListener("click", generateReport);
 
@@ -276,7 +299,9 @@ function initializeApp() {
     elements.captionControl.disabled = !standard;
     elements.templateUploadArea.hidden = false;
     elements.templateInput.disabled = false;
+    selectedTemplateFile = null;
     elements.templateInput.value = "";
+    updateTemplateSelectionName();
     currentPhotoLayoutMetrics = getDefaultPhotoLayoutMetrics();
     const requirements = {
       standard: "Select a compatible DOCX template from your device.",
@@ -384,7 +409,7 @@ function initializeApp() {
   }
 
   async function updateTemplateLayoutMetrics() {
-    const file = elements.templateInput.files[0];
+    const file = getSelectedTemplateFile();
     currentPhotoLayoutMetrics = getDefaultPhotoLayoutMetrics();
     if (!file || typeof window.JSZip === "undefined") {
       updatePagePlanSummary();
@@ -404,6 +429,72 @@ function initializeApp() {
     renderPhotos();
   }
 
+  async function chooseWordTemplate() {
+    if (typeof window.showOpenFilePicker !== "function") {
+      elements.templateInput.click();
+      return;
+    }
+
+    try {
+      const handles = await window.showOpenFilePicker({
+        id: TEMPLATE_PICKER_ID,
+        multiple: false,
+        excludeAcceptAllOption: true,
+        types: [{
+          description: "Word document template",
+          accept: {
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"]
+          }
+        }]
+      });
+      if (!handles.length) return;
+      selectTemplateFile(await handles[0].getFile());
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
+      console.warn("The remembered-folder template picker was unavailable; using the browser file input.", error);
+      elements.templateInput.click();
+    }
+  }
+
+  function selectTemplateFile(file) {
+    if (!file || !/\.docx$/i.test(file.name)) {
+      setStatus("The Word template must be a DOCX file.", true);
+      return;
+    }
+    selectedTemplateFile = file;
+    try {
+      window.localStorage.setItem(LAST_TEMPLATE_NAME_KEY, file.name);
+    } catch (error) {
+      console.warn("Could not remember the last template name.", error);
+    }
+    updateTemplateSelectionName();
+    updateTemplateLayoutMetrics();
+    setStatus(`Word template selected: ${file.name}`);
+  }
+
+  function getSelectedTemplateFile() {
+    return selectedTemplateFile || elements.templateInput.files[0] || null;
+  }
+
+  function updateTemplateSelectionName() {
+    if (selectedTemplateFile) {
+      elements.templateSelectionName.textContent = `Selected: ${selectedTemplateFile.name}`;
+      elements.templateSelectionName.classList.add("selected");
+      return;
+    }
+
+    let lastTemplateName = "";
+    try {
+      lastTemplateName = window.localStorage.getItem(LAST_TEMPLATE_NAME_KEY) || "";
+    } catch (error) {
+      console.warn("Could not read the last template name.", error);
+    }
+    elements.templateSelectionName.textContent = lastTemplateName
+      ? `No template selected. Last selected: ${lastTemplateName}`
+      : "No template selected.";
+    elements.templateSelectionName.classList.remove("selected");
+  }
+
   function getLayout() {
     return elements.layoutInputs.find(input => input.checked)?.value || "standard";
   }
@@ -411,7 +502,7 @@ function initializeApp() {
   function updateLayoutDescription() {
     const descriptions = {
       standard: "Standard layout: up to 9 photos per page.",
-      "6": "6-photo layout: two columns by three rows per page.",
+      "6": "6-photo layout: three rows by two columns, filled down the left column first and then down the right column.",
       "4": "4-photo layout: two columns by two rows per page.",
       "one-page": "One-page layout: all selected photos are fitted onto one page."
     };
@@ -514,7 +605,8 @@ function initializeApp() {
         : "No photo assigned to this page";
       header.append(title, detail);
       const grid = document.createElement("div");
-      grid.className = "preview-page-grid";
+      const usesVerticalSixOrder = getReportMode() === "1-ngt1" && getLayout() === "6" && !group.unassigned;
+      grid.className = `preview-page-grid${usesVerticalSixOrder ? " vertical-six-order" : ""}`;
       if (!group.entries.length) {
         const emptyPage = document.createElement("p");
         emptyPage.className = "empty-state";
@@ -698,7 +790,7 @@ function initializeApp() {
         throw new Error("The one-page layout supports a maximum of 30 photos.");
       }
       if (typeof window.JSZip === "undefined") throw new Error("JSZip is unavailable.");
-      const file = elements.templateInput.files[0];
+      const file = getSelectedTemplateFile();
       if (!file) {
         const templateNames = {
           standard: "a Word template for Standard mode",
@@ -849,7 +941,7 @@ function initializeApp() {
   }
 
   async function loadTemplate(reportMode) {
-    const file = elements.templateInput.files[0];
+    const file = getSelectedTemplateFile();
     return { bytes: await file.arrayBuffer(), name: file.name };
   }
 
@@ -1091,7 +1183,9 @@ function createAdaptivePhotoTable(imageRecords, startingIndex, hasRepeatedHeader
   let photoOffset = 0;
   const rowXml = [];
   best.rows.forEach(row => {
-    const gridSpan = best.gridUnits / row.count;
+    // Keep the same slot width on every row. A partial final row must not
+    // stretch its last one or two photos across the unused slots.
+    const gridSpan = best.gridUnits / best.columns;
     const cells = row.photos.map((photo, column) => {
       const dimensions = row.dimensions[column];
       return createPhotoCellXml(
@@ -1104,6 +1198,9 @@ function createAdaptivePhotoTable(imageRecords, startingIndex, hasRepeatedHeader
         photo.caption || ""
       );
     });
+    for (let column = row.photos.length; column < best.columns; column += 1) {
+      cells.push(createAdaptiveEmptyCellXml(Math.floor(row.cellWidth), gridSpan));
+    }
     photoOffset += row.photos.length;
     rowXml.push(`<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${Math.floor(row.rowHeight)}" w:hRule="exact"/></w:trPr>${cells.join("")}</w:tr>`);
   });
@@ -1124,11 +1221,11 @@ function calculateAdaptivePhotoLayout(imageRecords, hasRepeatedHeader, photoLayo
 
   for (let columns = 1; columns <= maxColumns; columns += 1) {
     const rows = [];
+    const cellWidth = tableWidth / columns;
+    const usableWidth = Math.max(1, cellWidth - horizontalCellInset);
     for (let start = 0; start < imageRecords.length; start += columns) {
       const photos = imageRecords.slice(start, start + columns);
       const count = photos.length;
-      const cellWidth = tableWidth / count;
-      const usableWidth = Math.max(1, cellWidth - horizontalCellInset);
       const naturalHeight = Math.max(...photos.map(photo => {
         const aspectRatio = Math.max(0.01, photo.width / photo.height);
         return usableWidth / aspectRatio;
@@ -1187,9 +1284,10 @@ function calculateAdaptivePhotoLayout(imageRecords, hasRepeatedHeader, photoLayo
     const fillRatio = Math.min(1, usedHeight / availableHeight);
     const balance = Math.min(...areas) / Math.max(...areas);
     // Prioritize consistently large photos, then reward total occupied area.
-    // This avoids layouts such as five tiny photos plus one oversized final-row photo.
+    // Every row uses the candidate column width, so a partial final row keeps
+    // photo dimensions comparable with the rows above it.
     const score = geometricMeanArea * areas.length * (0.75 + 0.25 * fillRatio) + totalArea * 0.12;
-    candidates.push({ rows, score, totalArea, geometricMeanArea, fillRatio, balance, tableWidth, gridUnits, meetsTarget });
+    candidates.push({ rows, columns, score, totalArea, geometricMeanArea, fillRatio, balance, tableWidth, gridUnits, meetsTarget });
   }
 
   // Prefer a 6 cm × 6 cm-compliant arrangement whenever one exists.
@@ -1316,13 +1414,15 @@ function headerParagraph(text, bold, size, after) {
 }
 
 function createPhotoTable(imageRecords, columns, startingIndex, layout) {
+  if (layout === "6") {
+    return createSixPhotoVerticalTable(imageRecords, startingIndex);
+  }
+
   const tableWidth = 9000;
   const cellWidth = Math.floor(tableWidth / columns);
   const limits = layout === "4"
     ? { width: 3800000, height: 3000000 }
-    : layout === "6"
-      ? { width: 3750000, height: 2050000 }
-      : { width: 2450000, height: 1900000 };
+    : { width: 2450000, height: 1900000 };
   const rows = [];
   for (let index = 0; index < imageRecords.length; index += columns) {
     const cells = [];
@@ -1334,6 +1434,32 @@ function createPhotoTable(imageRecords, columns, startingIndex, layout) {
     }
     rows.push(`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells.join("")}</w:tr>`);
   }
+  return createTableXml(tableWidth, columns, cellWidth, rows);
+}
+
+function createSixPhotoVerticalTable(imageRecords, startingIndex) {
+  const tableWidth = 9000;
+  const columns = 2;
+  const rowsPerColumn = 3;
+  const cellWidth = Math.floor(tableWidth / columns);
+  const limits = { width: 3750000, height: 2050000 };
+  const rows = [];
+
+  // Fill the left column from top to bottom (photos 1-3), then the right
+  // column from top to bottom (photos 4-6). Keep all three rows on partial
+  // final pages so the slot positions stay predictable.
+  for (let row = 0; row < rowsPerColumn; row += 1) {
+    const cells = [];
+    for (let column = 0; column < columns; column += 1) {
+      const recordIndex = column * rowsPerColumn + row;
+      const photo = imageRecords[recordIndex];
+      cells.push(photo
+        ? createPhotoCellXml(photo, startingIndex + recordIndex + 1, cellWidth, limits.width, limits.height)
+        : createEmptyCellXml(cellWidth));
+    }
+    rows.push(`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells.join("")}</w:tr>`);
+  }
+
   return createTableXml(tableWidth, columns, cellWidth, rows);
 }
 
@@ -1390,6 +1516,11 @@ function createPhotoCellXml(image, number, cellWidth, maxWidthEmu, maxHeightEmu,
 
 function createEmptyCellXml(cellWidth) {
   return `<w:tc><w:tcPr><w:tcW w:w="${cellWidth}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p/></w:tc>`;
+}
+
+function createAdaptiveEmptyCellXml(cellWidth, gridSpan) {
+  const spanXml = gridSpan > 1 ? `<w:gridSpan w:val="${gridSpan}"/>` : "";
+  return `<w:tc><w:tcPr><w:tcW w:w="${cellWidth}" w:type="dxa"/>${spanXml}<w:tcMar><w:top w:w="6" w:type="dxa"/><w:left w:w="6" w:type="dxa"/><w:bottom w:w="6" w:type="dxa"/><w:right w:w="6" w:type="dxa"/></w:tcMar><w:vAlign w:val="center"/></w:tcPr><w:p/></w:tc>`;
 }
 
 function findAvailableRelationshipId(xml, offset) {

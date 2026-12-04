@@ -1,4 +1,4 @@
-const CACHE_NAME = "photo-record-v25-tdvec-four-modes";
+const CACHE_NAME = "photo-record-v28-word-template-only-folder-memory";
 
 const APP_FILES = [
   "./",
