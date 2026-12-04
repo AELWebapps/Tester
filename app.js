@@ -1,7 +1,7 @@
 "use strict";
 
 /*
- * PHOTO RECORD GENERATOR V21 - LIGHT-GRAY PHOTO TABLE + STEP 1 CAPTIONS
+ * PHOTO RECORD GENERATOR V24 - STANDARD + 1-NGT1 + 06 AIR COMPRESSOR
  * Supported placeholders:
  * {{CHECKLIST_DATE}}, {{ARRIVAL_DATE}}, {{DEPARTURE_DATE}},
  * {{ARRIVAL_DATE_TIME}}, {{DEPARTURE_DATE_TIME}}, {{SERVICE_DATE}},
@@ -28,6 +28,7 @@ function initializeApp() {
   const elements = {
     standardReportMode: document.querySelector("#standardReportMode"),
     ngt1ReportMode: document.querySelector("#ngt1ReportMode"),
+    airReportMode: document.querySelector("#airReportMode"),
     templateUploadArea: document.querySelector("#templateUploadArea"),
     templateInput: document.querySelector("#templateInput"),
     templateRequirement: document.querySelector("#templateRequirement"),
@@ -37,7 +38,11 @@ function initializeApp() {
     ngt1DatePanel: document.querySelector("#ngt1DatePanel"),
     visitRows: document.querySelector("#visitRows"),
     addVisitButton: document.querySelector("#addVisitButton"),
+    airDatePanel: document.querySelector("#airDatePanel"),
+    airServiceDateTime: document.querySelector("#airServiceDateTime"),
+    locationField: document.querySelector("#locationField"),
     locationInput: document.querySelector("#location"),
+    supportingPhotosField: document.querySelector("#supportingPhotosField"),
     supportingPhotosInput: document.querySelector("#supportingPhotos"),
     standardLayoutPanel: document.querySelector("#standardLayoutPanel"),
     standardPageCountInput: document.querySelector("#standardPageCount"),
@@ -45,6 +50,7 @@ function initializeApp() {
     distributePhotosButton: document.querySelector("#distributePhotosButton"),
     pagePlanSummary: document.querySelector("#pagePlanSummary"),
     ngt1LayoutPanel: document.querySelector("#ngt1LayoutPanel"),
+    airLayoutPanel: document.querySelector("#airLayoutPanel"),
     layoutInputs: Array.from(document.querySelectorAll('input[name="photoLayout"]')),
     modeDescription: document.querySelector("#modeDescription"),
     photoInput: document.querySelector("#photoInput"),
@@ -78,6 +84,7 @@ function initializeApp() {
   elements.addVisitButton.addEventListener("click", () => addVisitRow(true));
   elements.standardReportMode.addEventListener("change", updateReportMode);
   elements.ngt1ReportMode.addEventListener("change", updateReportMode);
+  elements.airReportMode.addEventListener("change", updateReportMode);
   elements.layoutInputs.forEach(input => input.addEventListener("change", () => {
     updateLayoutDescription();
     renderPhotos();
@@ -219,27 +226,40 @@ function initializeApp() {
   }
 
   function updateReportMode() {
-    const ngt1 = elements.ngt1ReportMode.checked;
-    elements.standardDatePanel.hidden = ngt1;
+    const reportMode = getReportMode();
+    const standard = reportMode === "standard";
+    const ngt1 = reportMode === "1-ngt1";
+    const air = reportMode === "06-air-compressor";
+    elements.standardDatePanel.hidden = !standard;
     elements.ngt1DatePanel.hidden = !ngt1;
-    elements.standardLayoutPanel.hidden = ngt1;
+    elements.airDatePanel.hidden = !air;
+    elements.standardLayoutPanel.hidden = !standard;
     elements.ngt1LayoutPanel.hidden = !ngt1;
-    elements.captionHelp.hidden = ngt1 || !captionsEnabled;
+    elements.airLayoutPanel.hidden = !air;
+    elements.locationField.hidden = air;
+    elements.supportingPhotosField.hidden = air;
+    elements.captionHelp.hidden = !standard || !captionsEnabled;
     elements.templateUploadArea.hidden = false;
     elements.templateInput.disabled = false;
     elements.templateInput.value = "";
     currentPhotoLayoutMetrics = getDefaultPhotoLayoutMetrics();
     elements.templateRequirement.textContent = ngt1
-      ? "Select the 1-NGT1.docx template from your device. The template is not included in the web app."
-      : "Select a compatible DOCX template from your device.";
+      ? "Select the 1-NGT1.docx template from your device."
+      : air
+        ? "Select the two-report 06 Air Compressor DOCX template containing two {{PHOTO_TABLE}} placeholders."
+        : "Select a compatible DOCX template from your device.";
     if (ngt1 && !elements.locationInput.value.trim()) elements.locationInput.value = "NGT1";
-    setStatus(ngt1 ? "1-NGT1 mode selected. Choose the 1-NGT1.docx template." : "Standard mode selected. Choose a DOCX template.");
+    setStatus(standard
+      ? "Standard mode selected. Choose a DOCX template."
+      : ngt1
+        ? "1-NGT1 mode selected. Choose the 1-NGT1.docx template."
+        : "06 Air Compressor mode selected. Choose the two-report Air Compressor template.");
     renderPhotos();
   }
 
   function updatePhotoCaptionSetting() {
     captionsEnabled = elements.captionControl.checked;
-    elements.captionHelp.hidden = !captionsEnabled || elements.ngt1ReportMode.checked;
+    elements.captionHelp.hidden = !captionsEnabled || getReportMode() !== "standard";
     updatePagePlanSummary();
     renderPhotos();
     setStatus(captionsEnabled
@@ -346,6 +366,12 @@ function initializeApp() {
     return elements.layoutInputs.find(input => input.checked)?.value || "standard";
   }
 
+  function getReportMode() {
+    if (elements.airReportMode.checked) return "06-air-compressor";
+    if (elements.ngt1ReportMode.checked) return "1-ngt1";
+    return "standard";
+  }
+
   function updateLayoutDescription() {
     const descriptions = {
       standard: "Standard layout: up to 9 photos per page.",
@@ -386,7 +412,14 @@ function initializeApp() {
       }
       setStatus(`Reading photo dimensions: ${file.name}`);
       const dimensions = await readPhotoDimensions(file);
-      photos.push({ file, previewUrl: URL.createObjectURL(file), width: dimensions.width, height: dimensions.height, caption: "" });
+      photos.push({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        width: dimensions.width,
+        height: dimensions.height,
+        caption: "",
+        airSection: "ac1"
+      });
     }
     elements.photoInput.value = "";
     if (!standardPagePlanManuallyEdited) distributePhotosAcrossStandardPages();
@@ -426,14 +459,41 @@ function initializeApp() {
     setStatus("Photo order updated.");
   }
 
+  function moveAirPhoto(index, direction) {
+    const photo = photos[index];
+    if (!photo) return;
+    const sectionIndexes = photos
+      .map((item, itemIndex) => ({ item, itemIndex }))
+      .filter(entry => entry.item.airSection === photo.airSection)
+      .map(entry => entry.itemIndex);
+    const sectionPosition = sectionIndexes.indexOf(index);
+    const targetPosition = sectionPosition + direction;
+    if (sectionPosition < 0 || targetPosition < 0 || targetPosition >= sectionIndexes.length) return;
+    const targetIndex = sectionIndexes[targetPosition];
+    [photos[index], photos[targetIndex]] = [photos[targetIndex], photos[index]];
+    renderPhotos();
+    setStatus("Photo order updated within the Air Compressor section.");
+  }
+
   function renderPhotos() {
-    elements.photoCount.textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"} selected`;
+    const reportMode = getReportMode();
+    if (reportMode === "06-air-compressor") {
+      const ac1Count = photos.filter(photo => photo.airSection === "ac1").length;
+      const ac2Count = photos.filter(photo => photo.airSection === "ac2").length;
+      elements.photoCount.textContent = `${photos.length} selected • AC-1: ${ac1Count} • AC-2: ${ac2Count}`;
+    } else {
+      elements.photoCount.textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"} selected`;
+    }
     elements.previewGrid.innerHTML = "";
     if (!photos.length) {
       const empty = document.createElement("p");
       empty.className = "empty-state";
       empty.textContent = "No photos selected.";
       elements.previewGrid.append(empty);
+      return;
+    }
+    if (reportMode === "06-air-compressor") {
+      renderAirCompressorPhotos();
       return;
     }
     const groups = buildPreviewPageGroups();
@@ -477,7 +537,7 @@ function initializeApp() {
       name.className = "photo-name";
       name.textContent = photo.file.name;
       body.append(name);
-      if (captionsEnabled && !elements.ngt1ReportMode.checked) {
+      if (captionsEnabled && reportMode === "standard") {
         const captionLabel = document.createElement("label");
         captionLabel.className = "photo-caption-field";
         captionLabel.textContent = "Words under this photo";
@@ -511,8 +571,92 @@ function initializeApp() {
     });
   }
 
+  function renderAirCompressorPhotos() {
+    const sectionDefinitions = [
+      { key: "ac1", name: "AC-1MF-01" },
+      { key: "ac2", name: "AC-2MF-01" }
+    ];
+    sectionDefinitions.forEach(section => {
+      const sectionPhotos = photos
+        .map((photo, index) => ({ photo, index }))
+        .filter(entry => entry.photo.airSection === section.key);
+      const pageCount = Math.max(1, Math.ceil(sectionPhotos.length / 4));
+      for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+        const entries = sectionPhotos.slice(pageIndex * 4, pageIndex * 4 + 4);
+        const page = document.createElement("section");
+        page.className = "preview-page";
+        const header = document.createElement("div");
+        header.className = "preview-page-header";
+        const title = document.createElement("strong");
+        title.textContent = `${section.name} • Photo Page ${pageIndex + 1}`;
+        const detail = document.createElement("span");
+        detail.textContent = entries.length
+          ? `${entries.length} of ${sectionPhotos.length} section photo${sectionPhotos.length === 1 ? "" : "s"} • fixed 2 × 2 layout`
+          : "No photos assigned to this section";
+        header.append(title, detail);
+        const grid = document.createElement("div");
+        grid.className = "preview-page-grid";
+        if (!entries.length) {
+          const empty = document.createElement("p");
+          empty.className = "empty-state";
+          empty.textContent = `Assign at least one photo to ${section.name}.`;
+          grid.append(empty);
+        }
+        entries.forEach(({ photo, index }, entryIndex) => {
+          const sectionPosition = sectionPhotos.findIndex(entry => entry.index === index);
+          const card = document.createElement("article");
+          card.className = `photo-card${entryIndex === 0 ? " page-start-photo" : ""}`;
+          const image = document.createElement("img");
+          image.src = photo.previewUrl;
+          image.alt = `Selected photo ${index + 1}`;
+          const body = document.createElement("div");
+          body.className = "photo-body";
+          if (entryIndex === 0) {
+            const badge = document.createElement("span");
+            badge.className = "page-start-badge";
+            badge.textContent = `Starts ${section.name} Page ${pageIndex + 1}`;
+            body.append(badge);
+          }
+          const name = document.createElement("p");
+          name.className = "photo-name";
+          name.textContent = photo.file.name;
+          const sectionLabel = document.createElement("label");
+          sectionLabel.className = "photo-section-field";
+          sectionLabel.textContent = "Report section";
+          const select = document.createElement("select");
+          select.setAttribute("aria-label", `Report section for photo ${index + 1}`);
+          [["ac1", "AC-1MF-01"], ["ac2", "AC-2MF-01"]].forEach(([value, label]) => {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            option.selected = photo.airSection === value;
+            select.append(option);
+          });
+          select.addEventListener("change", () => {
+            photo.airSection = select.value;
+            renderPhotos();
+            setStatus(`Photo assigned to ${select.value === "ac1" ? "AC-1MF-01" : "AC-2MF-01"}.`);
+          });
+          sectionLabel.append(select);
+          const controls = document.createElement("div");
+          controls.className = "photo-controls";
+          controls.append(
+            makeButton("←", `Move photo earlier within ${section.name}`, () => moveAirPhoto(index, -1), "", sectionPosition === 0),
+            makeButton("→", `Move photo later within ${section.name}`, () => moveAirPhoto(index, 1), "", sectionPosition === sectionPhotos.length - 1),
+            makeButton("Remove", `Remove photo ${index + 1}`, () => removePhoto(index), "danger")
+          );
+          body.append(name, sectionLabel, controls);
+          card.append(image, body);
+          grid.append(card);
+        });
+        page.append(header, grid);
+        elements.previewGrid.append(page);
+      }
+    });
+  }
+
   function buildPreviewPageGroups() {
-    const ngt1 = elements.ngt1ReportMode.checked;
+    const ngt1 = getReportMode() === "1-ngt1";
     let counts;
     if (!ngt1) {
       counts = getStandardPagePlan();
@@ -553,9 +697,10 @@ function initializeApp() {
   }
 
   async function generateReport() {
-    const reportMode = elements.ngt1ReportMode.checked ? "1-ngt1" : "standard";
+    const reportMode = getReportMode();
     const serviceDates = getServiceDates();
     const visits = getVisits();
+    const airServiceDateTime = elements.airServiceDateTime.value;
     const location = elements.locationInput.value.trim();
     const supportingPhotos = elements.supportingPhotosInput.value.trim();
     const layout = getLayout();
@@ -566,8 +711,16 @@ function initializeApp() {
         validateServiceDates(serviceDates);
         validateStandardPagePlan(standardPagePlanForReport);
       }
-      else validateVisits(visits);
-      if (!location) throw new Error("Enter a location.");
+      else if (reportMode === "1-ngt1") {
+        validateVisits(visits);
+      } else {
+        if (!airServiceDateTime) throw new Error("Select the shared Air Compressor Service Date and Time.");
+        parseLocalDateTime(airServiceDateTime);
+        const ac1Count = photos.filter(photo => photo.airSection === "ac1").length;
+        const ac2Count = photos.filter(photo => photo.airSection === "ac2").length;
+        if (!ac1Count || !ac2Count) throw new Error("Assign at least one photo to both AC-1MF-01 and AC-2MF-01.");
+      }
+      if (reportMode !== "06-air-compressor" && !location) throw new Error("Enter a location.");
       if (!photos.length) throw new Error("Select at least one photo.");
       if (reportMode === "1-ngt1" && layout === "one-page" && photos.length > 30) {
         throw new Error("The one-page layout supports a maximum of 30 photos.");
@@ -577,7 +730,9 @@ function initializeApp() {
       if (!file) {
         throw new Error(reportMode === "1-ngt1"
           ? "Choose the 1-NGT1.docx template for 1-NGT1 mode."
-          : "Choose a Word template for Standard mode.");
+          : reportMode === "06-air-compressor"
+            ? "Choose the two-report 06 Air Compressor DOCX template."
+            : "Choose a Word template for Standard mode.");
       }
       if (!/\.docx$/i.test(file.name)) throw new Error("The Word template must be a DOCX file.");
     } catch (error) {
@@ -605,7 +760,9 @@ function initializeApp() {
 
       const values = reportMode === "standard"
         ? buildStandardDateValues(serviceDates)
-        : buildNgt1DateValues(visits);
+        : reportMode === "1-ngt1"
+          ? buildNgt1DateValues(visits)
+          : buildAirDateValues(airServiceDateTime);
       const replacements = {
         "{{CHECKLIST_DATE}}": values.checklistDate,
         "{{ARRIVAL_DATE}}": values.groupedArrivalDates,
@@ -632,24 +789,44 @@ function initializeApp() {
           relationshipId,
           width: processed.width,
           height: processed.height,
-          caption: reportMode === "standard" && captionsEnabled ? photos[index].caption.trim() : ""
+          caption: reportMode === "standard" && captionsEnabled ? photos[index].caption.trim() : "",
+          airSection: photos[index].airSection
         });
       }
 
       contentTypesXml = ensureJpegContentType(contentTypesXml);
-      const photoXml = createPhotoContentXml(
-        imageRecords,
-        values,
-        location,
-        supportingPhotos,
-        layout,
-        reportMode,
-        standardPagePlanForReport,
-        photoLayoutMetrics
-      );
-      const photoReplacement = replaceBlockPlaceholder(documentXml, "{{PHOTO_TABLE}}", photoXml);
-      if (!photoReplacement.replaced) throw new Error("The Word template is missing the {{PHOTO_TABLE}} placeholder.");
-      documentXml = photoReplacement.xml;
+      if (reportMode === "06-air-compressor") {
+        const airSections = [
+          { key: "ac1", name: "AC-1MF-01" },
+          { key: "ac2", name: "AC-2MF-01" }
+        ];
+        for (const section of airSections) {
+          const sectionImages = imageRecords.filter(image => image.airSection === section.key);
+          const sectionXml = createAirCompressorPhotoPages(sectionImages, values, section.name);
+          const sectionReplacement = replaceBlockPlaceholder(documentXml, "{{PHOTO_TABLE}}", sectionXml);
+          if (!sectionReplacement.replaced) {
+            throw new Error("The Air Compressor template must contain two {{PHOTO_TABLE}} placeholders.");
+          }
+          documentXml = sectionReplacement.xml;
+        }
+        if (documentXml.includes("{{PHOTO_TABLE}}")) {
+          throw new Error("The Air Compressor template contains more than two {{PHOTO_TABLE}} placeholders.");
+        }
+      } else {
+        const photoXml = createPhotoContentXml(
+          imageRecords,
+          values,
+          location,
+          supportingPhotos,
+          layout,
+          reportMode,
+          standardPagePlanForReport,
+          photoLayoutMetrics
+        );
+        const photoReplacement = replaceBlockPlaceholder(documentXml, "{{PHOTO_TABLE}}", photoXml);
+        if (!photoReplacement.replaced) throw new Error("The Word template is missing the {{PHOTO_TABLE}} placeholder.");
+        documentXml = photoReplacement.xml;
+      }
 
       zip.file(documentPath, documentXml);
       zip.file(relationshipsPath, relationshipsXml);
@@ -664,8 +841,12 @@ function initializeApp() {
       });
       const outputDate = reportMode === "standard"
         ? serviceDates[0]
-        : visits[0].arrival.slice(0, 10);
-      const filename = `${safeFilename(location)}_${outputDate}.docx`;
+        : reportMode === "1-ngt1"
+          ? visits[0].arrival.slice(0, 10)
+          : airServiceDateTime.slice(0, 10);
+      const filename = reportMode === "06-air-compressor"
+        ? `06_Air_Compressor_${outputDate}_${airServiceDateTime.slice(11, 16).replace(":", "")}.docx`
+        : `${safeFilename(location)}_${outputDate}.docx`;
       downloadBlob(outputBlob, filename);
       setStatus(`Report created: ${filename}`);
     } catch (error) {
@@ -705,6 +886,19 @@ function initializeApp() {
       groupedDepartureDates: departures.map(formatLongDate).join(" ~ "),
       groupedArrivalDateTimes: arrivals.map(formatDateTime).join(" ~ "),
       groupedDepartureDateTimes: departures.map(formatDateTime).join(" ~ ")
+    };
+  }
+
+  function buildAirDateValues(value) {
+    const dateTime = parseLocalDateTime(value);
+    const formatted = formatAirServiceDateTime(dateTime);
+    return {
+      checklistDate: formatted,
+      groupedServiceDates: formatted,
+      groupedArrivalDates: "",
+      groupedDepartureDates: "",
+      groupedArrivalDateTimes: formatted,
+      groupedDepartureDateTimes: ""
     };
   }
 
@@ -827,6 +1021,29 @@ function createPhotoContentXml(imageRecords, values, location, supportingPhotos,
     fragments.push(createPhotoTable(imageRecords.slice(start, start + pageSize), columns, start, layout));
   }
   return fragments.join("");
+}
+
+function createAirCompressorPhotoPages(imageRecords, values, sectionName) {
+  if (!imageRecords.length) throw new Error(`No photos are assigned to ${sectionName}.`);
+  const fragments = [];
+  const numberingBase = sectionName === "AC-2MF-01" ? 1000 : 0;
+  for (let start = 0; start < imageRecords.length; start += 4) {
+    if (start > 0) {
+      fragments.push(createPageBreakXml());
+      fragments.push(createHeaderSpacerXml());
+      fragments.push(createAirPhotoPageHeaderXml(values, sectionName));
+    }
+    fragments.push(createAirPhotoTable(imageRecords.slice(start, start + 4), numberingBase + start));
+  }
+  return fragments.join("");
+}
+
+function createAirPhotoPageHeaderXml(values, sectionName) {
+  return [
+    headerParagraph("Supporting Photos: Air Compressor System", true, 24, 55),
+    headerParagraph(`Service Date and Time: ${values.groupedServiceDates}`, false, 20, 20),
+    headerParagraph(`Report Section: ${sectionName}`, false, 20, 170)
+  ].join("");
 }
 
 function createStandardCustomPhotoPages(imageRecords, values, location, supportingPhotos, pagePlan, photoLayoutMetrics) {
@@ -1086,6 +1303,29 @@ function createPhotoTable(imageRecords, columns, startingIndex, layout) {
   return createTableXml(tableWidth, columns, cellWidth, rows);
 }
 
+function createAirPhotoTable(imageRecords, startingIndex) {
+  const columns = 2;
+  const tableWidth = 9000;
+  const cellWidth = Math.floor(tableWidth / columns);
+  // The second report's first photo page starts lower because the checklist
+  // sign-off block remains above it. These limits keep the 2 × 2 grid clear
+  // of the branded footer on both compressor sections.
+  const maxWidthEmu = 3650000;
+  const maxHeightEmu = 2550000;
+  const rows = [];
+  for (let index = 0; index < imageRecords.length; index += columns) {
+    const cells = [];
+    for (let column = 0; column < columns; column += 1) {
+      const photo = imageRecords[index + column];
+      cells.push(photo
+        ? createPhotoCellXml(photo, startingIndex + index + column + 1, cellWidth, maxWidthEmu, maxHeightEmu)
+        : createEmptyCellXml(cellWidth));
+    }
+    rows.push(`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells.join("")}</w:tr>`);
+  }
+  return createTableXml(tableWidth, columns, cellWidth, rows);
+}
+
 function createFitOnePageTable(imageRecords) {
   const tableWidth = 9000;
   const availableHeight = 7600;
@@ -1198,6 +1438,13 @@ function formatDateTime(date) {
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
   }).format(date).replace(" at ", ", ");
+}
+
+function formatAirServiceDateTime(date) {
+  const year = String(date.getFullYear()).slice(-2);
+  const hour = String(date.getHours()).padStart(2, "0");
+  const minute = String(date.getMinutes()).padStart(2, "0");
+  return `${date.getDate()}/${date.getMonth() + 1}/${year} ${hour}:${minute}`;
 }
 
 function escapeXml(value) {

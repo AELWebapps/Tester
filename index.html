@@ -27,7 +27,7 @@
       color: var(--navy);
       background: linear-gradient(180deg, #eaf5fc 0, var(--background) 300px);
     }
-    button, input { font: inherit; }
+    button, input, select { font: inherit; }
     button { cursor: pointer; }
     button:disabled { cursor: not-allowed; opacity: 0.55; }
     .app-shell { width: min(1120px, calc(100% - 28px)); margin: 0 auto; padding: 42px 0 60px; }
@@ -50,7 +50,7 @@
     .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .section-heading h2 { margin-bottom: 0; }
     label { display: block; font-weight: 750; }
-    input[type="text"], input[type="number"], input[type="date"], input[type="datetime-local"], input[type="file"] {
+    input[type="text"], input[type="number"], input[type="date"], input[type="datetime-local"], input[type="file"], select {
       width: 100%;
       min-height: 48px;
       margin-top: 8px;
@@ -61,7 +61,7 @@
       background: white;
     }
     input:focus-visible, button:focus-visible { outline: 3px solid rgba(8, 123, 184, 0.22); outline-offset: 2px; }
-    .report-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 22px; }
+    .report-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 22px; }
     .report-mode {
       display: grid;
       grid-template-columns: auto 1fr;
@@ -142,6 +142,8 @@
     .photo-name { margin: 0 0 10px; color: var(--muted); font-size: 0.84rem; overflow-wrap: anywhere; }
     .photo-caption-field { display: block; margin: 0 0 10px; color: var(--navy); font-size: 0.84rem; }
     .photo-caption-field input { min-height: 42px; margin-top: 5px; }
+    .photo-section-field { display: block; margin: 0 0 10px; color: var(--navy); font-size: 0.84rem; }
+    .photo-section-field select { min-height: 42px; margin-top: 5px; }
     .photo-controls { display: flex; gap: 7px; }
     .photo-controls button { flex: 1; }
     .empty-state { grid-column: 1 / -1; margin: 0; padding: 40px; border: 1px dashed var(--line); border-radius: 13px; color: var(--muted); text-align: center; }
@@ -177,7 +179,7 @@
     <header class="page-header">
       <p class="eyebrow">Browser-based Word Report Generator</p>
       <h1>Photo Record Generator</h1>
-      <p class="intro">Create a standard photo report with one or more service dates, or a completed 1-NGT1 generator-maintenance report with arrival and departure date/time pairs.</p>
+      <p class="intro">Create a Standard photo report, a 1-NGT1 generator-maintenance report, or a two-section 06 Air Compressor report.</p>
     </header>
 
     <section class="panel" aria-labelledby="settingsHeading">
@@ -192,6 +194,10 @@
         <label class="report-mode">
           <input id="ngt1ReportMode" name="reportMode" type="radio" value="1-ngt1">
           <span>1-NGT1<small>Upload the 1-NGT1.docx generator checklist and photo-record template.</small></span>
+        </label>
+        <label class="report-mode">
+          <input id="airReportMode" name="reportMode" type="radio" value="06-air-compressor">
+          <span>06 Air Compressor<small>Two reports in one DOCX, one shared service date/time, and separate photo sections.</small></span>
         </label>
       </div>
 
@@ -225,10 +231,18 @@
           <div id="visitRows"></div>
         </div>
 
-        <label>Location
+        <div id="airDatePanel" class="visit-panel" hidden>
+          <h3>Shared Service Date and Time</h3>
+          <p class="muted">The same value is used for AC-1MF-01 and AC-2MF-01.</p>
+          <label>Service Date and Time
+            <input id="airServiceDateTime" type="datetime-local" step="60">
+          </label>
+        </div>
+
+        <label id="locationField">Location
           <input id="location" type="text" placeholder="e.g. NGT1" autocomplete="off">
         </label>
-        <label>Supporting Photos Name
+        <label id="supportingPhotosField">Supporting Photos Name
           <input id="supportingPhotos" type="text" placeholder="Document name or reference" autocomplete="off">
         </label>
       </div>
@@ -261,6 +275,11 @@
           <label class="layout-option"><input name="photoLayout" type="radio" value="one-page">All on one page</label>
         </div>
         <p id="modeDescription">Standard layout: up to 9 photos per page.</p>
+        </div>
+
+        <div id="airLayoutPanel" hidden>
+          <h3>06 Air Compressor Photo Layout</h3>
+          <p class="muted">Photos are separated into AC-1MF-01 and AC-2MF-01. Each section uses a fixed 2 × 2 layout with four photos per page.</p>
         </div>
       </div>
     </section>
@@ -295,6 +314,7 @@
         <li><strong>Standard:</strong> service dates use D/M/YY. Set exact photos per page; the app targets at least 6 cm × 6 cm and shows a non-blocking warning when needed.</li>
         <li><strong>Optional words:</strong> select the Step 1 checkbox to show one words field on each Step 3 photo card. It is off by default.</li>
         <li><strong>1-NGT1:</strong> requires the user to select 1-NGT1.docx and places the first arrival date in the checklist date fields.</li>
+        <li><strong>06 Air Compressor:</strong> requires the two-report Air Compressor DOCX, uses one shared service date/time, and creates separate four-photo pages for AC-1MF-01 and AC-2MF-01.</li>
         <li>The photo review groups photos inside visible page boundaries and marks the first photo on every page. Filenames are not printed; optional captions are printed only when enabled.</li>
       </ul>
     </aside>
