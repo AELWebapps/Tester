@@ -99,7 +99,7 @@
     .visit-toolbar { display: flex; align-items: start; justify-content: space-between; gap: 14px; margin-bottom: 13px; }
     .visit-toolbar h3 { margin: 0; }
     .visit-toolbar p { margin: 4px 0 0; }
-    #visitRows, #tdvecVisitRows { display: grid; gap: 11px; }
+    #visitRows, #tdvecVisitRows, #mobileServiceDateRows { display: grid; gap: 11px; }
     .visit-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 11px; align-items: end; padding: 12px; border: 1px solid #d7e5ef; border-radius: 12px; background: white; }
     #serviceDateRows { display: grid; gap: 11px; }
     .service-date-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 11px; align-items: end; padding: 12px; border: 1px solid #d7e5ef; border-radius: 12px; background: white; }
@@ -201,7 +201,7 @@
     <header class="page-header">
       <p class="eyebrow">Browser-based Word Report Generator</p>
       <h1>Photo Record Generator</h1>
-      <p class="intro">Create Standard, 1-NGT1, 06 Air Compressor, and TDVEC Word reports directly in your browser.</p>
+      <p class="intro">Create Standard, 1-NGT1, 06 Air Compressor, TDVEC, and Mobile Platform Word reports directly in your browser.</p>
     </header>
 
     <section class="panel" aria-labelledby="settingsHeading">
@@ -224,6 +224,10 @@
         <label class="report-mode">
           <input id="tdvecReportMode" name="reportMode" type="radio" value="tdvec">
           <span>TDVEC<small>Four arrival/departure visits, one date per lift-platform checklist, four photos per page.</small></span>
+        </label>
+        <label class="report-mode">
+          <input id="mobileReportMode" name="reportMode" type="radio" value="mobile-platform">
+          <span>Mobile Platform<small>One COMPACT 14AE checklist per service date (up to five), grouped dates, model details, and four photos per page.</small></span>
         </label>
       </div>
 
@@ -288,11 +292,25 @@
           <div id="tdvecVisitRows"></div>
         </div>
 
-        <label>Location
+        <div id="mobileDatePanel" class="visit-panel" hidden>
+          <div class="visit-toolbar">
+            <div>
+              <h3>Mobile Platform Service Dates</h3>
+              <p class="muted">Add one to five service dates. The output keeps one COMPACT 14AE checklist per date, and groups all dates on the photo pages.</p>
+            </div>
+            <button id="addMobileServiceDateButton" class="small" type="button">+ Add Date</button>
+          </div>
+          <div id="mobileServiceDateRows"></div>
+        </div>
+
+        <label id="locationField">Location
           <input id="location" type="text" placeholder="e.g. NGT1" autocomplete="off">
         </label>
         <label>Supporting Photos Name
           <input id="supportingPhotos" type="text" placeholder="Document name or reference" autocomplete="off">
+        </label>
+        <label id="modelField" hidden>Model
+          <input id="model" type="text" placeholder="e.g. Haulotte Compact 14AE S/N#2133062" autocomplete="off">
         </label>
       </div>
 
@@ -366,6 +384,7 @@
         <li><strong>Six-photo layout:</strong> uses three rows and two columns, filling Photo 1-3 down the left column before Photo 4-6 down the right column.</li>
         <li><strong>06 Air Compressor:</strong> uses one service date/time for both compressor reports and keeps AC-1MF-01 and AC-2MF-01 photos in separate four-photo pages.</li>
         <li><strong>TDVEC:</strong> fills the report's Arrival and Department boxes, assigns one arrival date to each of the four lift-platform checklists, groups all service dates on photo pages, and prints four photos per page.</li>
+        <li><strong>Mobile Platform:</strong> keeps one COMPACT 14AE checklist per user-entered service date (up to five), removes unused checklist forms, groups the dates in the photo list, repeats Supporting Photos, Service Date, and Model on additional photo pages, and prints four photos per page.</li>
         <li>The photo review groups photos inside visible page boundaries and marks the first photo on every page. Filenames are not printed; optional captions are printed only when enabled.</li>
       </ul>
     </aside>

@@ -1,11 +1,11 @@
 "use strict";
 
 /*
- * PHOTO RECORD GENERATOR V28 - WORD-TEMPLATE-ONLY FOLDER MEMORY
+ * PHOTO RECORD GENERATOR V29 - MOBILE PLATFORM + V28 PRESERVATION
  * Supported placeholders:
  * {{CHECKLIST_DATE}}, {{ARRIVAL_DATE}}, {{DEPARTURE_DATE}},
  * {{ARRIVAL_DATE_TIME}}, {{DEPARTURE_DATE_TIME}}, {{SERVICE_DATE}},
- * {{LOCATION}}, {{SUPPORTING_PHOTOS}}, {{PHOTO_TABLE}}
+ * {{LOCATION}}, {{SUPPORTING_PHOTOS}}, {{MODEL}}, {{PHOTO_TABLE}}
  */
 
 const STANDARD_PHOTO_TARGET_CM = 6;
@@ -30,6 +30,7 @@ function initializeApp() {
     ngt1ReportMode: document.querySelector("#ngt1ReportMode"),
     airReportMode: document.querySelector("#airReportMode"),
     tdvecReportMode: document.querySelector("#tdvecReportMode"),
+    mobileReportMode: document.querySelector("#mobileReportMode"),
     templateUploadArea: document.querySelector("#templateUploadArea"),
     templateInput: document.querySelector("#templateInput"),
     chooseTemplateButton: document.querySelector("#chooseTemplateButton"),
@@ -45,8 +46,14 @@ function initializeApp() {
     airServiceDateTime: document.querySelector("#airServiceDateTime"),
     tdvecDatePanel: document.querySelector("#tdvecDatePanel"),
     tdvecVisitRows: document.querySelector("#tdvecVisitRows"),
+    mobileDatePanel: document.querySelector("#mobileDatePanel"),
+    mobileServiceDateRows: document.querySelector("#mobileServiceDateRows"),
+    addMobileServiceDateButton: document.querySelector("#addMobileServiceDateButton"),
+    locationField: document.querySelector("#locationField"),
     locationInput: document.querySelector("#location"),
     supportingPhotosInput: document.querySelector("#supportingPhotos"),
+    modelField: document.querySelector("#modelField"),
+    modelInput: document.querySelector("#model"),
     standardLayoutPanel: document.querySelector("#standardLayoutPanel"),
     standardPageCountInput: document.querySelector("#standardPageCount"),
     standardPageCounts: document.querySelector("#standardPageCounts"),
@@ -80,6 +87,7 @@ function initializeApp() {
   let photos = [];
   let serviceDateSequence = 0;
   let visitSequence = 0;
+  let mobileServiceDateSequence = 0;
   let standardPagePlan = [0];
   let standardPagePlanManuallyEdited = false;
   let currentPhotoLayoutMetrics = getDefaultPhotoLayoutMetrics();
@@ -95,10 +103,12 @@ function initializeApp() {
 
   elements.addServiceDateButton.addEventListener("click", () => addServiceDateRow(true));
   elements.addVisitButton.addEventListener("click", () => addVisitRow(true));
+  elements.addMobileServiceDateButton.addEventListener("click", () => addMobileServiceDateRow(true));
   elements.standardReportMode.addEventListener("change", updateReportMode);
   elements.ngt1ReportMode.addEventListener("change", updateReportMode);
   elements.airReportMode.addEventListener("change", updateReportMode);
   elements.tdvecReportMode.addEventListener("change", updateReportMode);
+  elements.mobileReportMode.addEventListener("change", updateReportMode);
   elements.layoutInputs.forEach(input => input.addEventListener("change", () => {
     updateLayoutDescription();
     renderPhotos();
@@ -147,6 +157,7 @@ function initializeApp() {
   addServiceDateRow(false);
   addVisitRow(false);
   for (let index = 0; index < 4; index += 1) addTdvecVisitRow(index + 1);
+  addMobileServiceDateRow(false);
   updateReportMode();
   updateLayoutDescription();
   renderStandardPagePlan();
@@ -275,10 +286,54 @@ function initializeApp() {
     }));
   }
 
+  function addMobileServiceDateRow(focusDate) {
+    const currentRows = elements.mobileServiceDateRows.querySelectorAll(".mobile-service-date-row");
+    if (currentRows.length >= 5) return;
+    mobileServiceDateSequence += 1;
+    const row = document.createElement("div");
+    row.className = "service-date-row mobile-service-date-row";
+    row.dataset.mobileServiceDateId = String(mobileServiceDateSequence);
+    row.innerHTML = `
+      <div class="visit-number">Checklist</div>
+      <label>Service Date
+        <input class="mobile-service-date" type="date">
+      </label>
+      <button class="small danger remove-mobile-service-date" type="button" aria-label="Remove this Mobile Platform service date">Remove</button>`;
+    row.querySelector(".remove-mobile-service-date").addEventListener("click", () => {
+      row.remove();
+      renumberMobileServiceDates();
+    });
+    elements.mobileServiceDateRows.append(row);
+    renumberMobileServiceDates();
+    if (focusDate) row.querySelector(".mobile-service-date").focus();
+  }
+
+  function renumberMobileServiceDates() {
+    const rows = Array.from(elements.mobileServiceDateRows.querySelectorAll(".mobile-service-date-row"));
+    rows.forEach((row, index) => {
+      row.querySelector(".visit-number").textContent = `Checklist ${index + 1}`;
+      row.querySelector(".remove-mobile-service-date").disabled = rows.length === 1;
+    });
+    elements.addMobileServiceDateButton.disabled = rows.length >= 5;
+  }
+
+  function getMobileServiceDates() {
+    return Array.from(elements.mobileServiceDateRows.querySelectorAll(".mobile-service-date"))
+      .map(input => input.value);
+  }
+
+  function validateMobileServiceDates(serviceDates) {
+    if (!serviceDates.length || serviceDates.length > 5 || serviceDates.some(value => !value)) {
+      throw new Error("Enter every Mobile Platform Service Date, using no more than five dates.");
+    }
+    serviceDates.forEach(parseDateOnly);
+  }
+
   function getReportMode() {
     if (elements.ngt1ReportMode.checked) return "1-ngt1";
     if (elements.airReportMode.checked) return "06-air-compressor";
     if (elements.tdvecReportMode.checked) return "tdvec";
+    if (elements.mobileReportMode.checked) return "mobile-platform";
     return "standard";
   }
 
@@ -288,13 +343,17 @@ function initializeApp() {
     const ngt1 = mode === "1-ngt1";
     const air = mode === "06-air-compressor";
     const tdvec = mode === "tdvec";
+    const mobile = mode === "mobile-platform";
     elements.standardDatePanel.hidden = !standard;
     elements.ngt1DatePanel.hidden = !ngt1;
     elements.airDatePanel.hidden = !air;
     elements.tdvecDatePanel.hidden = !tdvec;
+    elements.mobileDatePanel.hidden = !mobile;
+    elements.locationField.hidden = mobile;
+    elements.modelField.hidden = !mobile;
     elements.standardLayoutPanel.hidden = !standard;
     elements.ngt1LayoutPanel.hidden = !ngt1;
-    elements.fixedLayoutPanel.hidden = !(air || tdvec);
+    elements.fixedLayoutPanel.hidden = !(air || tdvec || mobile);
     elements.captionHelp.hidden = !standard || !captionsEnabled;
     elements.captionControl.disabled = !standard;
     elements.templateUploadArea.hidden = false;
@@ -307,20 +366,32 @@ function initializeApp() {
       standard: "Select a compatible DOCX template from your device.",
       "1-ngt1": "Select the 1-NGT1.docx template from your device.",
       "06-air-compressor": "Select the 06 Air Compressor DOCX template containing two reports and two {{PHOTO_TABLE}} placeholders.",
-      tdvec: "Select the TDVEC lift-platform DOCX template containing four checklists and one {{PHOTO_TABLE}} placeholder."
+      tdvec: "Select the TDVEC lift-platform DOCX template containing four checklists and one {{PHOTO_TABLE}} placeholder.",
+      "mobile-platform": "Select Mobile_Platform_COMPACT_14AE_Template.docx containing up to five checklists, {{SUPPORTING_PHOTOS}}, {{SERVICE_DATE}}, {{MODEL}}, and one {{PHOTO_TABLE}} placeholder."
     };
     elements.templateRequirement.textContent = requirements[mode];
     if (ngt1 && !elements.locationInput.value.trim()) elements.locationInput.value = "NGT1";
     if (air && !elements.locationInput.value.trim()) elements.locationInput.value = "06 Air Compressor";
     if (tdvec && !elements.locationInput.value.trim()) elements.locationInput.value = "TDVEC";
+    if (mobile && !elements.modelInput.value.trim()) elements.modelInput.value = "Haulotte Compact 14AE S/N#2133062";
     if (air) {
       elements.fixedLayoutTitle.textContent = "06 Air Compressor Photo Layout";
       elements.fixedLayoutDescription.textContent = "Assign each photo to AC-1MF-01 or AC-2MF-01 in Step 3. Each section uses four photos per page.";
     } else if (tdvec) {
       elements.fixedLayoutTitle.textContent = "TDVEC Photo Layout";
       elements.fixedLayoutDescription.textContent = "All four service dates are grouped on each photo page. Photos use a fixed two-by-two layout, four per page.";
+    } else if (mobile) {
+      elements.fixedLayoutTitle.textContent = "Mobile Platform Photo Layout";
+      elements.fixedLayoutDescription.textContent = "All selected service dates are grouped on each photo page. Supporting Photos, Service Date, and Model repeat on additional pages. Photos use a fixed two-by-two layout, four per page.";
     }
-    setStatus(`${mode === "standard" ? "Standard" : mode === "1-ngt1" ? "1-NGT1" : mode === "06-air-compressor" ? "06 Air Compressor" : "TDVEC"} mode selected. Choose the matching DOCX template.`);
+    const modeNames = {
+      standard: "Standard",
+      "1-ngt1": "1-NGT1",
+      "06-air-compressor": "06 Air Compressor",
+      tdvec: "TDVEC",
+      "mobile-platform": "Mobile Platform"
+    };
+    setStatus(`${modeNames[mode]} mode selected. Choose the matching DOCX template.`);
     renderPhotos();
   }
 
@@ -710,7 +781,7 @@ function initializeApp() {
       }
       return groups;
     }
-    if (mode === "tdvec") {
+    if (mode === "tdvec" || mode === "mobile-platform") {
       const groups = [];
       for (let start = 0; start < photos.length; start += 4) {
         groups.push({ pageNumber: Math.floor(start / 4) + 1, entries: photos.slice(start, start + 4).map((photo, offset) => ({ photo, index: start + offset })), unassigned: false, warning: false });
@@ -761,9 +832,11 @@ function initializeApp() {
     const serviceDates = getServiceDates();
     const visits = getVisits();
     const tdvecVisits = getTdvecVisits();
+    const mobileServiceDates = getMobileServiceDates();
     const airServiceDateTime = elements.airServiceDateTime.value;
     const location = elements.locationInput.value.trim();
     const supportingPhotos = elements.supportingPhotosInput.value.trim();
+    const model = elements.modelInput.value.trim();
     const layout = getLayout();
     const standardPagePlanForReport = getStandardPagePlan();
 
@@ -782,8 +855,11 @@ function initializeApp() {
       } else if (reportMode === "tdvec") {
         validateVisits(tdvecVisits);
         if (tdvecVisits.length !== 4) throw new Error("TDVEC mode requires exactly four visits for the four lift-platform checklists.");
+      } else if (reportMode === "mobile-platform") {
+        validateMobileServiceDates(mobileServiceDates);
+        if (!model) throw new Error("Enter the Mobile Platform Model.");
       }
-      if (!location) throw new Error("Enter a location.");
+      if (reportMode !== "mobile-platform" && !location) throw new Error("Enter a location.");
       if (!supportingPhotos) throw new Error("Enter a Supporting Photos Name.");
       if (!photos.length) throw new Error("Select at least one photo.");
       if (reportMode === "1-ngt1" && layout === "one-page" && photos.length > 30) {
@@ -796,7 +872,8 @@ function initializeApp() {
           standard: "a Word template for Standard mode",
           "1-ngt1": "the 1-NGT1.docx template",
           "06-air-compressor": "the 06 Air Compressor DOCX template",
-          tdvec: "the TDVEC lift-platform DOCX template"
+          tdvec: "the TDVEC lift-platform DOCX template",
+          "mobile-platform": "Mobile_Platform_COMPACT_14AE_Template.docx"
         };
         throw new Error(`Choose ${templateNames[reportMode]}.`);
       }
@@ -830,7 +907,9 @@ function initializeApp() {
           ? buildNgt1DateValues(visits)
           : reportMode === "06-air-compressor"
             ? buildAirDateValues(airServiceDateTime)
-            : buildTdvecDateValues(tdvecVisits);
+            : reportMode === "tdvec"
+              ? buildTdvecDateValues(tdvecVisits)
+              : buildMobileDateValues(mobileServiceDates);
 
       if (reportMode === "tdvec") {
         const sequentialDates = [
@@ -844,6 +923,17 @@ function initializeApp() {
           throw new Error(`The TDVEC template must contain ${sequentialDates.length} {{SERVICE_DATE}} placeholders in the sample order; found ${sequentialReplacement.count}.`);
         }
         documentXml = sequentialReplacement.xml;
+      } else if (reportMode === "mobile-platform") {
+        documentXml = removeUnusedMobileChecklistForms(documentXml, values.checklistDates.length);
+        const sequentialDates = [
+          ...values.checklistDates.flatMap(value => [value, value]),
+          values.groupedServiceDates
+        ];
+        const sequentialReplacement = replaceTextPlaceholderSequential(documentXml, "{{SERVICE_DATE}}", sequentialDates);
+        if (sequentialReplacement.count !== sequentialDates.length) {
+          throw new Error(`The Mobile Platform template must contain ${sequentialDates.length} {{SERVICE_DATE}} placeholders in the sample order; found ${sequentialReplacement.count}.`);
+        }
+        documentXml = sequentialReplacement.xml;
       }
       const replacements = {
         "{{CHECKLIST_DATE}}": values.checklistDate,
@@ -855,8 +945,9 @@ function initializeApp() {
         "{{LOCATION}}": location,
         "{{SUPPORTING_PHOTOS}}": supportingPhotos
       };
+      if (reportMode === "mobile-platform") replacements["{{MODEL}}"] = model;
       for (const [placeholder, replacement] of Object.entries(replacements)) {
-        if (reportMode === "tdvec" && placeholder === "{{SERVICE_DATE}}") continue;
+        if ((reportMode === "tdvec" || reportMode === "mobile-platform") && placeholder === "{{SERVICE_DATE}}") continue;
         documentXml = replaceTextPlaceholder(documentXml, placeholder, replacement).xml;
       }
 
@@ -900,7 +991,8 @@ function initializeApp() {
           layout,
           reportMode,
           standardPagePlanForReport,
-          photoLayoutMetrics
+          photoLayoutMetrics,
+          model
         );
         const photoReplacement = replaceBlockPlaceholder(documentXml, "{{PHOTO_TABLE}}", photoXml);
         if (!photoReplacement.replaced) throw new Error("The Word template is missing the {{PHOTO_TABLE}} placeholder.");
@@ -924,11 +1016,15 @@ function initializeApp() {
           ? visits[0].arrival.slice(0, 10)
           : reportMode === "06-air-compressor"
             ? airServiceDateTime.slice(0, 10)
-            : tdvecVisits[0].arrival.slice(0, 10);
+            : reportMode === "tdvec"
+              ? tdvecVisits[0].arrival.slice(0, 10)
+              : mobileServiceDates[0];
       const filename = reportMode === "06-air-compressor"
         ? `06_Air_Compressor_${outputDate}_${airServiceDateTime.slice(11, 16).replace(":", "")}.docx`
         : reportMode === "tdvec"
           ? `TDVEC_${outputDate}.docx`
+          : reportMode === "mobile-platform"
+            ? `Mobile_Platform_${outputDate}.docx`
           : `${safeFilename(location)}_${outputDate}.docx`;
       downloadBlob(outputBlob, filename);
       setStatus(`Report created: ${filename}`);
@@ -1000,6 +1096,20 @@ function initializeApp() {
     };
   }
 
+  function buildMobileDateValues(serviceDates) {
+    const dates = serviceDates.map(parseDateOnly);
+    const checklistDates = dates.map(formatCompactDate);
+    return {
+      checklistDate: checklistDates[0],
+      checklistDates,
+      groupedServiceDates: checklistDates.join(" ~ "),
+      groupedArrivalDates: "",
+      groupedDepartureDates: "",
+      groupedArrivalDateTimes: "",
+      groupedDepartureDateTimes: ""
+    };
+  }
+
   function setStatus(message, isError = false) {
     elements.status.textContent = message;
     elements.status.classList.toggle("error", isError);
@@ -1045,6 +1155,38 @@ function replaceTextPlaceholderSequential(xml, placeholder, replacements) {
     textNodes.slice(1).forEach(node => { node.textContent = ""; });
   }
   return { xml: new XMLSerializer().serializeToString(documentNode), count };
+}
+
+function removeUnusedMobileChecklistForms(xml, keepCount) {
+  if (!Number.isInteger(keepCount) || keepCount < 1 || keepCount > 5) {
+    throw new Error("Mobile Platform mode supports between one and five checklist dates.");
+  }
+  const documentNode = parseWordXml(xml);
+  const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const body = documentNode.getElementsByTagNameNS(ns, "body")[0];
+  if (!body) throw new Error("The Mobile Platform template has no Word document body.");
+  const bodyElements = Array.from(body.children);
+  const checklistStarts = bodyElements.filter(element =>
+    String(element.textContent || "").includes("升降台例行保養檢查表")
+  );
+  const photoSectionStart = bodyElements.find(element =>
+    String(element.textContent || "").includes("{{SUPPORTING_PHOTOS}}")
+  );
+  if (checklistStarts.length !== 5 || !photoSectionStart) {
+    throw new Error(`The Mobile Platform template must contain five checklist forms before {{SUPPORTING_PHOTOS}}; found ${checklistStarts.length}.`);
+  }
+  if (keepCount < checklistStarts.length) {
+    let node = checklistStarts[keepCount];
+    while (node && node !== photoSectionStart) {
+      const next = node.nextSibling;
+      body.removeChild(node);
+      node = next;
+    }
+    if (node !== photoSectionStart) {
+      throw new Error("The Mobile Platform checklist and photo-section order is invalid.");
+    }
+  }
+  return new XMLSerializer().serializeToString(documentNode);
 }
 
 function replaceBlockPlaceholder(xml, placeholder, generatedXml) {
@@ -1122,12 +1264,15 @@ function evaluateStandardPageAllocations(pagePlan, photoList, photoLayoutMetrics
   return results;
 }
 
-function createPhotoContentXml(imageRecords, values, location, supportingPhotos, layout, reportMode, standardPagePlan = [], photoLayoutMetrics = null) {
+function createPhotoContentXml(imageRecords, values, location, supportingPhotos, layout, reportMode, standardPagePlan = [], photoLayoutMetrics = null, model = "") {
   if (reportMode === "standard") {
     return createStandardCustomPhotoPages(imageRecords, values, location, supportingPhotos, standardPagePlan, photoLayoutMetrics);
   }
   if (reportMode === "tdvec") {
     return createFixedFourPhotoPages(imageRecords, values, location, supportingPhotos, reportMode, "TDVEC Lift Platform");
+  }
+  if (reportMode === "mobile-platform") {
+    return createFixedFourPhotoPages(imageRecords, values, location, supportingPhotos, reportMode, "Mobile Platform", model);
   }
   if (layout === "one-page") return createFitOnePageTable(imageRecords);
   const pageSize = layout === "4" ? 4 : layout === "6" ? 6 : 9;
@@ -1144,13 +1289,13 @@ function createPhotoContentXml(imageRecords, values, location, supportingPhotos,
   return fragments.join("");
 }
 
-function createFixedFourPhotoPages(imageRecords, values, location, supportingPhotos, reportMode, sectionName = "") {
+function createFixedFourPhotoPages(imageRecords, values, location, supportingPhotos, reportMode, sectionName = "", model = "") {
   const fragments = [];
   for (let start = 0; start < imageRecords.length; start += 4) {
     if (start > 0) {
       fragments.push(createPageBreakXml());
       fragments.push(createHeaderSpacerXml());
-      fragments.push(createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName));
+      fragments.push(createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName, model));
     }
     fragments.push(createPhotoTable(imageRecords.slice(start, start + 4), 2, start, "4"));
   }
@@ -1378,7 +1523,7 @@ function createHeaderSpacerXml() {
   return '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="360" w:lineRule="exact"/></w:pPr><w:r><w:t xml:space="preserve"> </w:t></w:r></w:p>';
 }
 
-function createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName = "") {
+function createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName = "", model = "") {
   if (reportMode === "standard") {
     return [
       headerParagraph(`Supporting Photos: ${supportingPhotos}`, false, 22, 0),
@@ -1399,6 +1544,13 @@ function createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode
       headerParagraph(`Supporting Photos: ${supportingPhotos}`, true, 24, 30),
       headerParagraph(`Service Date: ${values.groupedServiceDates}`, false, 20, 15),
       headerParagraph(`Location: ${location}`, false, 20, 120)
+    ].join("");
+  }
+  if (reportMode === "mobile-platform") {
+    return [
+      headerParagraph(`Supporting Photos: ${supportingPhotos}`, true, 24, 30),
+      headerParagraph(`Service date: ${values.groupedServiceDates}`, false, 20, 15),
+      headerParagraph(`Model : ${model}`, false, 20, 120)
     ].join("");
   }
   return [
