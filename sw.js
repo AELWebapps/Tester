@@ -1,4 +1,4 @@
-const CACHE_NAME = "photo-record-v29-mobile-platform-five-modes";
+const CACHE_NAME = "photo-record-v31-template-drag-drop-six-modes";
 
 const APP_FILES = [
   "./",
