@@ -1,7 +1,7 @@
 "use strict";
 
 /*
- * PHOTO RECORD GENERATOR V31 - DRAG-AND-DROP WORD TEMPLATES
+ * PHOTO RECORD GENERATOR V32 - SIX MODES AND MODE-SPECIFIC LOCATIONS
  * Supported placeholders:
  * {{CHECKLIST_DATE}}, {{ARRIVAL_DATE}}, {{DEPARTURE_DATE}},
  * {{ARRIVAL_DATE_TIME}}, {{DEPARTURE_DATE_TIME}}, {{SERVICE_DATE}},
@@ -14,8 +14,6 @@ const STANDARD_PHOTO_TARGET_TWIPS = STANDARD_PHOTO_TARGET_CM * TWIPS_PER_CM;
 const CAPTION_FONT_HALF_POINTS = 20;
 const CAPTION_LINE_HEIGHT_TWIPS = 220;
 const CAPTION_IMAGE_GAP_TWIPS = 20;
-const IRRIGATION_LOCATION = "將軍澳入境處 IRWUP-T1-01 & 02";
-const MOBILE_LOCATION = "將軍澳入境事務處總部";
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initializeApp, { once: true });
@@ -35,17 +33,16 @@ function initializeApp() {
     mobileReportMode: document.querySelector("#mobileReportMode"),
     irrigationReportMode: document.querySelector("#irrigationReportMode"),
     templateUploadArea: document.querySelector("#templateUploadArea"),
-    templateLabel: document.querySelector("#templateLabel"),
     templateInput: document.querySelector("#templateInput"),
     chooseTemplateButton: document.querySelector("#chooseTemplateButton"),
     templateDropZone: document.querySelector("#templateDropZone"),
     templateSelectionName: document.querySelector("#templateSelectionName"),
     templateRequirement: document.querySelector("#templateRequirement"),
-    secondaryTemplateUploadArea: document.querySelector("#secondaryTemplateUploadArea"),
-    secondaryTemplateInput: document.querySelector("#secondaryTemplateInput"),
-    chooseSecondaryTemplateButton: document.querySelector("#chooseSecondaryTemplateButton"),
-    secondaryTemplateDropZone: document.querySelector("#secondaryTemplateDropZone"),
-    secondaryTemplateSelectionName: document.querySelector("#secondaryTemplateSelectionName"),
+    irrigationPhotoTemplateArea: document.querySelector("#irrigationPhotoTemplateArea"),
+    irrigationPhotoTemplateInput: document.querySelector("#irrigationPhotoTemplateInput"),
+    chooseIrrigationPhotoTemplateButton: document.querySelector("#chooseIrrigationPhotoTemplateButton"),
+    irrigationPhotoTemplateDropZone: document.querySelector("#irrigationPhotoTemplateDropZone"),
+    irrigationPhotoTemplateSelectionName: document.querySelector("#irrigationPhotoTemplateSelectionName"),
     standardDatePanel: document.querySelector("#standardDatePanel"),
     serviceDateRows: document.querySelector("#serviceDateRows"),
     addServiceDateButton: document.querySelector("#addServiceDateButton"),
@@ -57,14 +54,14 @@ function initializeApp() {
     tdvecDatePanel: document.querySelector("#tdvecDatePanel"),
     tdvecVisitRows: document.querySelector("#tdvecVisitRows"),
     mobileDatePanel: document.querySelector("#mobileDatePanel"),
-    mobileDateRows: document.querySelector("#mobileDateRows"),
-    addMobileDateButton: document.querySelector("#addMobileDateButton"),
+    mobileServiceDateRows: document.querySelector("#mobileServiceDateRows"),
+    addMobileServiceDateButton: document.querySelector("#addMobileServiceDateButton"),
     irrigationDatePanel: document.querySelector("#irrigationDatePanel"),
     irrigationServiceDate: document.querySelector("#irrigationServiceDate"),
-    locationInput: document.querySelector("#location"),
-    supportingPhotosInput: document.querySelector("#supportingPhotos"),
     modelField: document.querySelector("#modelField"),
     modelInput: document.querySelector("#model"),
+    locationInput: document.querySelector("#location"),
+    supportingPhotosInput: document.querySelector("#supportingPhotos"),
     standardLayoutPanel: document.querySelector("#standardLayoutPanel"),
     standardLayoutTitle: document.querySelector("#standardLayoutTitle"),
     standardPageCountInput: document.querySelector("#standardPageCount"),
@@ -99,14 +96,13 @@ function initializeApp() {
   let photos = [];
   let serviceDateSequence = 0;
   let visitSequence = 0;
-  let mobileDateSequence = 0;
   let standardPagePlan = [0];
   let standardPagePlanManuallyEdited = false;
   let currentPhotoLayoutMetrics = getDefaultPhotoLayoutMetrics();
   let captionsEnabled = false;
   let selectedTemplateFile = null;
-  let selectedSecondaryTemplateFile = null;
-  let lastMode = "standard";
+  let selectedIrrigationPhotoTemplateFile = null;
+  let mobileServiceDateSequence = 0;
 
   // Only the Word-template picker receives a stable File System Access API ID.
   // Chromium uses that ID to reopen the folder used for the previous DOCX
@@ -117,13 +113,13 @@ function initializeApp() {
 
   elements.addServiceDateButton.addEventListener("click", () => addServiceDateRow(true));
   elements.addVisitButton.addEventListener("click", () => addVisitRow(true));
-  elements.addMobileDateButton.addEventListener("click", () => addMobileDateRow(true));
   elements.standardReportMode.addEventListener("change", updateReportMode);
   elements.ngt1ReportMode.addEventListener("change", updateReportMode);
   elements.airReportMode.addEventListener("change", updateReportMode);
   elements.tdvecReportMode.addEventListener("change", updateReportMode);
   elements.mobileReportMode.addEventListener("change", updateReportMode);
   elements.irrigationReportMode.addEventListener("change", updateReportMode);
+  elements.addMobileServiceDateButton.addEventListener("click", () => addMobileServiceDateRow(true));
   elements.layoutInputs.forEach(input => input.addEventListener("change", () => {
     updateLayoutDescription();
     renderPhotos();
@@ -135,17 +131,17 @@ function initializeApp() {
     distributePhotosAcrossStandardPages();
   });
   elements.chooseTemplateButton.addEventListener("click", chooseWordTemplate);
-  elements.chooseSecondaryTemplateButton.addEventListener("click", chooseSecondaryWordTemplate);
   elements.templateInput.addEventListener("change", () => {
     const file = elements.templateInput.files[0];
     if (file) selectTemplateFile(file);
   });
-  elements.secondaryTemplateInput.addEventListener("change", () => {
-    const file = elements.secondaryTemplateInput.files[0];
-    if (file) selectSecondaryTemplateFile(file);
+  elements.chooseIrrigationPhotoTemplateButton.addEventListener("click", chooseIrrigationPhotoWordTemplate);
+  elements.irrigationPhotoTemplateInput.addEventListener("change", () => {
+    const file = elements.irrigationPhotoTemplateInput.files[0];
+    if (file) selectIrrigationPhotoTemplateFile(file);
   });
-  setupTemplateDropZone(elements.templateDropZone, chooseWordTemplate, selectTemplateFile, "Word template");
-  setupTemplateDropZone(elements.secondaryTemplateDropZone, chooseSecondaryWordTemplate, selectSecondaryTemplateFile, "Photo-list Word template");
+  configureTemplateDropZone(elements.templateDropZone, chooseWordTemplate, selectTemplateFile);
+  configureTemplateDropZone(elements.irrigationPhotoTemplateDropZone, chooseIrrigationPhotoWordTemplate, selectIrrigationPhotoTemplateFile);
   elements.captionControl.addEventListener("change", updatePhotoCaptionSetting);
   elements.photoInput.addEventListener("change", async event => {
     const input = event.currentTarget;
@@ -178,8 +174,8 @@ function initializeApp() {
 
   addServiceDateRow(false);
   addVisitRow(false);
-  addMobileDateRow(false);
   for (let index = 0; index < 4; index += 1) addTdvecVisitRow(index + 1);
+  addMobileServiceDateRow(false);
   updateReportMode();
   updateLayoutDescription();
   renderStandardPagePlan();
@@ -232,50 +228,43 @@ function initializeApp() {
     serviceDates.forEach(parseDateOnly);
   }
 
-  function addMobileDateRow(focusDate) {
-    const rows = elements.mobileDateRows.querySelectorAll(".mobile-service-date-row");
-    if (rows.length >= 5) {
+  function addMobileServiceDateRow(focusDate) {
+    const existingRows = elements.mobileServiceDateRows.querySelectorAll(".mobile-service-date-row");
+    if (existingRows.length >= 5) {
       setStatus("Mobile Platform mode supports a maximum of five service dates.", true);
       return;
     }
-    mobileDateSequence += 1;
+    mobileServiceDateSequence += 1;
     const row = document.createElement("div");
     row.className = "service-date-row mobile-service-date-row";
-    row.dataset.mobileDateId = String(mobileDateSequence);
+    row.dataset.mobileServiceDateId = String(mobileServiceDateSequence);
     row.innerHTML = `
       <div class="visit-number">Date</div>
       <label>Service Date
         <input class="mobile-service-date" type="date">
       </label>
-      <button class="small danger remove-service-date" type="button" aria-label="Remove this mobile-platform service date">Remove</button>`;
-    row.querySelector(".remove-service-date").addEventListener("click", () => {
+      <button class="small danger remove-mobile-service-date" type="button" aria-label="Remove this Mobile Platform service date">Remove</button>`;
+    row.querySelector(".remove-mobile-service-date").addEventListener("click", () => {
       row.remove();
-      renumberMobileDates();
+      renumberMobileServiceDates();
     });
-    elements.mobileDateRows.append(row);
-    renumberMobileDates();
+    elements.mobileServiceDateRows.append(row);
+    renumberMobileServiceDates();
     if (focusDate) row.querySelector(".mobile-service-date").focus();
   }
 
-  function renumberMobileDates() {
-    const rows = Array.from(elements.mobileDateRows.querySelectorAll(".mobile-service-date-row"));
+  function renumberMobileServiceDates() {
+    const rows = Array.from(elements.mobileServiceDateRows.querySelectorAll(".mobile-service-date-row"));
     rows.forEach((row, index) => {
       row.querySelector(".visit-number").textContent = `Date ${index + 1}`;
-      row.querySelector(".remove-service-date").disabled = rows.length === 1;
+      row.querySelector(".remove-mobile-service-date").disabled = rows.length === 1;
     });
-    elements.addMobileDateButton.disabled = rows.length >= 5;
+    elements.addMobileServiceDateButton.disabled = rows.length >= 5;
   }
 
   function getMobileServiceDates() {
-    return Array.from(elements.mobileDateRows.querySelectorAll(".mobile-service-date"))
+    return Array.from(elements.mobileServiceDateRows.querySelectorAll(".mobile-service-date"))
       .map(input => input.value);
-  }
-
-  function validateMobileServiceDates(serviceDates) {
-    if (!serviceDates.length || serviceDates.length > 5 || serviceDates.some(value => !value)) {
-      throw new Error("Enter one to five Mobile Platform service dates, or remove unused date rows.");
-    }
-    serviceDates.forEach(parseDateOnly);
   }
 
   function addVisitRow(focusArrival) {
@@ -377,42 +366,40 @@ function initializeApp() {
     elements.tdvecDatePanel.hidden = !tdvec;
     elements.mobileDatePanel.hidden = !mobile;
     elements.irrigationDatePanel.hidden = !irrigation;
+    elements.modelField.hidden = !mobile;
     elements.standardLayoutPanel.hidden = !(standard || irrigation);
     elements.ngt1LayoutPanel.hidden = !ngt1;
     elements.fixedLayoutPanel.hidden = !(air || tdvec || mobile);
+    elements.irrigationPhotoTemplateArea.hidden = !irrigation;
     elements.captionHelp.hidden = !standard || !captionsEnabled;
     elements.captionControl.disabled = !standard;
-    elements.captionControl.closest(".caption-option").hidden = !standard;
-    elements.modelField.hidden = !mobile;
     elements.templateUploadArea.hidden = false;
-    elements.secondaryTemplateUploadArea.hidden = !irrigation;
     elements.templateInput.disabled = false;
-    elements.secondaryTemplateInput.disabled = !irrigation;
     selectedTemplateFile = null;
-    selectedSecondaryTemplateFile = null;
+    selectedIrrigationPhotoTemplateFile = null;
     elements.templateInput.value = "";
-    elements.secondaryTemplateInput.value = "";
+    elements.irrigationPhotoTemplateInput.value = "";
     updateTemplateSelectionName();
-    updateSecondaryTemplateSelectionName();
+    updateIrrigationPhotoTemplateSelectionName();
     currentPhotoLayoutMetrics = getDefaultPhotoLayoutMetrics();
     const requirements = {
       standard: "Select a compatible DOCX template from your device.",
       "1-ngt1": "Select the 1-NGT1.docx template from your device.",
       "06-air-compressor": "Select the 06 Air Compressor DOCX template containing two reports and two {{PHOTO_TABLE}} placeholders.",
       tdvec: "Select the TDVEC lift-platform DOCX template containing four checklists and one {{PHOTO_TABLE}} placeholder.",
-      "mobile-platform": "Select the Mobile Platform DOCX template containing five checklist forms, {{MODEL}}, and one {{PHOTO_TABLE}} placeholder.",
-      "irrigation-pump": "Choose Irrigation Pump Cover+checklist.docx here, then choose Irrigation Pump PHOTOS.docx below."
+      "mobile-platform": "Select the Mobile Platform DOCX template containing up to five checklists and one {{PHOTO_TABLE}} placeholder.",
+      "irrigation-pump": "Select the Irrigation Pump cover/checklist template here, then select the photo template below."
     };
     elements.templateRequirement.textContent = requirements[mode];
-    elements.templateLabel.textContent = irrigation ? "Cover + Checklist Template" : "Word Template";
-    if (lastMode === "irrigation-pump" && !irrigation && elements.locationInput.value === IRRIGATION_LOCATION) {
-      elements.locationInput.value = "";
-    }
-    if (ngt1 && !elements.locationInput.value.trim()) elements.locationInput.value = "NGT1";
-    if (air && !elements.locationInput.value.trim()) elements.locationInput.value = "06 Air Compressor";
-    if (tdvec && !elements.locationInput.value.trim()) elements.locationInput.value = "TDVEC";
-    if (mobile && !elements.locationInput.value.trim()) elements.locationInput.value = MOBILE_LOCATION;
-    if (irrigation) elements.locationInput.value = IRRIGATION_LOCATION;
+    const locations = {
+      standard: "",
+      "1-ngt1": "將軍澳入境事務處總部",
+      "06-air-compressor": "運輸署車輛檢驗綜合大樓",
+      tdvec: "運輸署車輛檢驗綜合大樓",
+      "mobile-platform": "將軍澳入境事務處總部",
+      "irrigation-pump": "將軍澳入境處 IRWUP-T1-01 & 02"
+    };
+    elements.locationInput.value = locations[mode];
     elements.locationInput.readOnly = irrigation;
     elements.standardLayoutTitle.textContent = irrigation ? "Irrigation Pump Photo Page Plan" : "Standard Photo Page Plan";
     if (air) {
@@ -423,18 +410,10 @@ function initializeApp() {
       elements.fixedLayoutDescription.textContent = "All four service dates are grouped on each photo page. Photos use a fixed two-by-two layout, four per page.";
     } else if (mobile) {
       elements.fixedLayoutTitle.textContent = "Mobile Platform Photo Layout";
-      elements.fixedLayoutDescription.textContent = "All service dates and the model repeat on each additional photo page. Photos use a fixed two-by-two layout, four per page.";
+      elements.fixedLayoutDescription.textContent = "All service dates and the model repeat on additional photo pages. Photos use a fixed two-by-two layout, four per page.";
     }
-    const modeLabels = {
-      standard: "Standard",
-      "1-ngt1": "1-NGT1",
-      "06-air-compressor": "06 Air Compressor",
-      tdvec: "TDVEC",
-      "mobile-platform": "Mobile Platform",
-      "irrigation-pump": "Irrigation Pump"
-    };
-    lastMode = mode;
-    setStatus(`${modeLabels[mode]} mode selected. Choose the matching DOCX template${irrigation ? "s" : ""}.`);
+    const modeNames = { standard: "Standard", "1-ngt1": "1-NGT1", "06-air-compressor": "06 Air Compressor", tdvec: "TDVEC", "mobile-platform": "Mobile Platform", "irrigation-pump": "Irrigation Pump" };
+    setStatus(`${modeNames[mode]} mode selected. Choose the matching DOCX template${irrigation ? "s" : ""}.`);
     renderPhotos();
   }
 
@@ -523,7 +502,7 @@ function initializeApp() {
   }
 
   async function updateTemplateLayoutMetrics() {
-    const file = getReportMode() === "irrigation-pump" ? getSelectedSecondaryTemplateFile() : getSelectedTemplateFile();
+    const file = getSelectedTemplateFile();
     currentPhotoLayoutMetrics = getDefaultPhotoLayoutMetrics();
     if (!file || typeof window.JSZip === "undefined") {
       updatePagePlanSummary();
@@ -570,9 +549,38 @@ function initializeApp() {
     }
   }
 
-  async function chooseSecondaryWordTemplate() {
+  function configureTemplateDropZone(zone, browseFallback, selector) {
+    const browse = event => {
+      if (event) event.preventDefault();
+      browseFallback();
+    };
+    zone.addEventListener("click", browse);
+    zone.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") browse(event);
+    });
+    ["dragenter", "dragover"].forEach(eventName => zone.addEventListener(eventName, event => {
+      event.preventDefault();
+      event.stopPropagation();
+      zone.classList.add("dragging");
+    }));
+    ["dragleave", "dragend", "drop"].forEach(eventName => zone.addEventListener(eventName, event => {
+      event.preventDefault();
+      event.stopPropagation();
+      zone.classList.remove("dragging");
+    }));
+    zone.addEventListener("drop", event => {
+      const files = Array.from(event.dataTransfer.files || []);
+      if (files.length !== 1) {
+        setStatus("Drop exactly one DOCX Word template.", true);
+        return;
+      }
+      selector(files[0]);
+    });
+  }
+
+  async function chooseIrrigationPhotoWordTemplate() {
     if (typeof window.showOpenFilePicker !== "function") {
-      elements.secondaryTemplateInput.click();
+      elements.irrigationPhotoTemplateInput.click();
       return;
     }
     try {
@@ -582,51 +590,14 @@ function initializeApp() {
         excludeAcceptAllOption: true,
         types: [{
           description: "Word document template",
-          accept: {
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"]
-          }
+          accept: { "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"] }
         }]
       });
-      if (!handles.length) return;
-      selectSecondaryTemplateFile(await handles[0].getFile());
+      if (handles.length) selectIrrigationPhotoTemplateFile(await handles[0].getFile());
     } catch (error) {
       if (error && error.name === "AbortError") return;
-      console.warn("The remembered-folder template picker was unavailable; using the browser file input.", error);
-      elements.secondaryTemplateInput.click();
+      elements.irrigationPhotoTemplateInput.click();
     }
-  }
-
-  function setupTemplateDropZone(zone, chooseFile, selectFile, description) {
-    ["dragenter", "dragover"].forEach(eventName => {
-      zone.addEventListener(eventName, event => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-        zone.classList.add("dragging");
-      });
-    });
-    ["dragleave", "dragend", "drop"].forEach(eventName => {
-      zone.addEventListener(eventName, event => {
-        event.preventDefault();
-        event.stopPropagation();
-        zone.classList.remove("dragging");
-      });
-    });
-    zone.addEventListener("drop", event => {
-      const files = Array.from(event.dataTransfer?.files || []);
-      if (!files.length) return;
-      if (files.length !== 1) {
-        setStatus(`Drop one ${description} DOCX file at a time.`, true);
-        return;
-      }
-      selectFile(files[0]);
-    });
-    zone.addEventListener("click", chooseFile);
-    zone.addEventListener("keydown", event => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      chooseFile();
-    });
   }
 
   function selectTemplateFile(file) {
@@ -645,28 +616,23 @@ function initializeApp() {
     setStatus(`Word template selected: ${file.name}`);
   }
 
-  function selectSecondaryTemplateFile(file) {
+  function selectIrrigationPhotoTemplateFile(file) {
     if (!file || !/\.docx$/i.test(file.name)) {
-      setStatus("The photo-list Word template must be a DOCX file.", true);
+      setStatus("The Irrigation Pump photo template must be a DOCX file.", true);
       return;
     }
-    selectedSecondaryTemplateFile = file;
+    selectedIrrigationPhotoTemplateFile = file;
     try {
       window.localStorage.setItem(LAST_TEMPLATE_NAME_KEY, file.name);
     } catch (error) {
       console.warn("Could not remember the last template name.", error);
     }
-    updateSecondaryTemplateSelectionName();
-    updateTemplateLayoutMetrics();
-    setStatus(`Photo-list Word template selected: ${file.name}`);
+    updateIrrigationPhotoTemplateSelectionName();
+    setStatus(`Irrigation Pump photo template selected: ${file.name}`);
   }
 
   function getSelectedTemplateFile() {
     return selectedTemplateFile || elements.templateInput.files[0] || null;
-  }
-
-  function getSelectedSecondaryTemplateFile() {
-    return selectedSecondaryTemplateFile || elements.secondaryTemplateInput.files[0] || null;
   }
 
   function updateTemplateSelectionName() {
@@ -688,14 +654,14 @@ function initializeApp() {
     elements.templateSelectionName.classList.remove("selected");
   }
 
-  function updateSecondaryTemplateSelectionName() {
-    if (selectedSecondaryTemplateFile) {
-      elements.secondaryTemplateSelectionName.textContent = `Selected: ${selectedSecondaryTemplateFile.name}`;
-      elements.secondaryTemplateSelectionName.classList.add("selected");
-      return;
+  function updateIrrigationPhotoTemplateSelectionName() {
+    if (selectedIrrigationPhotoTemplateFile) {
+      elements.irrigationPhotoTemplateSelectionName.textContent = `Selected: ${selectedIrrigationPhotoTemplateFile.name}`;
+      elements.irrigationPhotoTemplateSelectionName.classList.add("selected");
+    } else {
+      elements.irrigationPhotoTemplateSelectionName.textContent = "No photo template selected.";
+      elements.irrigationPhotoTemplateSelectionName.classList.remove("selected");
     }
-    elements.secondaryTemplateSelectionName.textContent = "No photo template selected.";
-    elements.secondaryTemplateSelectionName.classList.remove("selected");
   }
 
   function getLayout() {
@@ -931,9 +897,7 @@ function initializeApp() {
     }
     const groups = [];
     let cursor = 0;
-    const allocationResults = ngt1 || mode === "mobile-platform" || mode === "tdvec"
-      ? []
-      : evaluateStandardPageAllocations(counts, photos, currentPhotoLayoutMetrics, mode === "standard" && captionsEnabled);
+    const allocationResults = ngt1 ? [] : evaluateStandardPageAllocations(counts, photos, currentPhotoLayoutMetrics, captionsEnabled);
     counts.forEach((count, pageIndex) => {
       const entries = photos.slice(cursor, cursor + count).map((photo, offset) => ({ photo, index: cursor + offset }));
       groups.push({
@@ -967,17 +931,21 @@ function initializeApp() {
     const visits = getVisits();
     const tdvecVisits = getTdvecVisits();
     const mobileServiceDates = getMobileServiceDates();
-    const airServiceDateTime = elements.airServiceDateTime.value;
     const irrigationServiceDate = elements.irrigationServiceDate.value;
-    const location = reportMode === "irrigation-pump" ? IRRIGATION_LOCATION : elements.locationInput.value.trim();
-    const supportingPhotos = elements.supportingPhotosInput.value.trim();
     const model = elements.modelInput.value.trim();
+    const airServiceDateTime = elements.airServiceDateTime.value;
+    const location = elements.locationInput.value.trim();
+    const supportingPhotos = elements.supportingPhotosInput.value.trim();
     const layout = getLayout();
     const standardPagePlanForReport = getStandardPagePlan();
 
     try {
-      if (reportMode === "standard") {
-        validateServiceDates(serviceDates);
+      if (reportMode === "standard" || reportMode === "irrigation-pump") {
+        if (reportMode === "standard") validateServiceDates(serviceDates);
+        else {
+          if (!irrigationServiceDate) throw new Error("Enter the Irrigation Pump Service Date.");
+          parseDateOnly(irrigationServiceDate);
+        }
         validateStandardPagePlan(standardPagePlanForReport);
       }
       else if (reportMode === "1-ngt1") validateVisits(visits);
@@ -991,12 +959,9 @@ function initializeApp() {
         validateVisits(tdvecVisits);
         if (tdvecVisits.length !== 4) throw new Error("TDVEC mode requires exactly four visits for the four lift-platform checklists.");
       } else if (reportMode === "mobile-platform") {
-        validateMobileServiceDates(mobileServiceDates);
+        validateServiceDates(mobileServiceDates);
+        if (mobileServiceDates.length > 5) throw new Error("Mobile Platform mode supports a maximum of five service dates.");
         if (!model) throw new Error("Enter the Mobile Platform model.");
-      } else if (reportMode === "irrigation-pump") {
-        if (!irrigationServiceDate) throw new Error("Enter the Irrigation Pump Service Date.");
-        parseDateOnly(irrigationServiceDate);
-        validateStandardPagePlan(standardPagePlanForReport);
       }
       if (!location) throw new Error("Enter a location.");
       if (!supportingPhotos) throw new Error("Enter a Supporting Photos Name.");
@@ -1011,17 +976,15 @@ function initializeApp() {
           standard: "a Word template for Standard mode",
           "1-ngt1": "the 1-NGT1.docx template",
           "06-air-compressor": "the 06 Air Compressor DOCX template",
-           tdvec: "the TDVEC lift-platform DOCX template",
-           "mobile-platform": "the Mobile Platform DOCX template",
-           "irrigation-pump": "Irrigation Pump Cover+checklist.docx"
+          tdvec: "the TDVEC lift-platform DOCX template",
+          "mobile-platform": "the Mobile Platform DOCX template",
+          "irrigation-pump": "the Irrigation Pump cover/checklist DOCX template"
         };
         throw new Error(`Choose ${templateNames[reportMode]}.`);
       }
       if (!/\.docx$/i.test(file.name)) throw new Error("The Word template must be a DOCX file.");
-      if (reportMode === "irrigation-pump") {
-        const photoTemplate = getSelectedSecondaryTemplateFile();
-        if (!photoTemplate) throw new Error("Choose Irrigation Pump PHOTOS.docx.");
-        if (!/\.docx$/i.test(photoTemplate.name)) throw new Error("The photo-list Word template must be a DOCX file.");
+      if (reportMode === "irrigation-pump" && !selectedIrrigationPhotoTemplateFile) {
+        throw new Error("Choose the Irrigation Pump photo DOCX template.");
       }
     } catch (error) {
       setStatus(error.message, true);
@@ -1031,7 +994,9 @@ function initializeApp() {
     elements.generateButton.disabled = true;
     try {
       if (reportMode === "irrigation-pump") {
-        await generateIrrigationPackage({
+        await generateIrrigationPumpReports({
+          coverTemplateFile: getSelectedTemplateFile(),
+          photoTemplateFile: selectedIrrigationPhotoTemplateFile,
           serviceDate: irrigationServiceDate,
           location,
           supportingPhotos,
@@ -1064,7 +1029,6 @@ function initializeApp() {
             : reportMode === "tdvec"
               ? buildTdvecDateValues(tdvecVisits)
               : buildMobileDateValues(mobileServiceDates);
-      if (reportMode === "mobile-platform") values.model = model;
 
       if (reportMode === "tdvec") {
         const sequentialDates = [
@@ -1078,16 +1042,13 @@ function initializeApp() {
           throw new Error(`The TDVEC template must contain ${sequentialDates.length} {{SERVICE_DATE}} placeholders in the sample order; found ${sequentialReplacement.count}.`);
         }
         documentXml = sequentialReplacement.xml;
-      }
-      if (reportMode === "mobile-platform") {
-        documentXml = removeUnusedMobileChecklistBlocks(documentXml, mobileServiceDates.length);
-        const sequentialDates = [
-          ...values.checklistDates.flatMap(value => [value, value]),
-          values.groupedServiceDates
-        ];
+      } else if (reportMode === "mobile-platform") {
+        documentXml = removeUnusedMobileChecklistBlocks(documentXml, values.checklistDates.length);
+        const checklistValues = values.checklistDates.flatMap(value => [value, value]);
+        const sequentialDates = [...checklistValues, values.groupedServiceDates];
         const sequentialReplacement = replaceTextPlaceholderSequential(documentXml, "{{SERVICE_DATE}}", sequentialDates);
         if (sequentialReplacement.count !== sequentialDates.length) {
-          throw new Error(`The Mobile Platform template must contain two {{SERVICE_DATE}} placeholders per retained checklist plus one in the photo section; found ${sequentialReplacement.count}.`);
+          throw new Error(`The Mobile Platform template must contain ${sequentialDates.length} {{SERVICE_DATE}} placeholders in the sample order; found ${sequentialReplacement.count}.`);
         }
         documentXml = sequentialReplacement.xml;
       }
@@ -1119,7 +1080,7 @@ function initializeApp() {
           relationshipId,
           width: processed.width,
           height: processed.height,
-           caption: reportMode === "standard" && captionsEnabled ? photos[index].caption.trim() : "",
+          caption: reportMode === "standard" && captionsEnabled ? photos[index].caption.trim() : "",
           airSection: photos[index].airSection || "ac1"
         });
       }
@@ -1171,16 +1132,16 @@ function initializeApp() {
           ? visits[0].arrival.slice(0, 10)
           : reportMode === "06-air-compressor"
             ? airServiceDateTime.slice(0, 10)
-             : reportMode === "tdvec"
-               ? tdvecVisits[0].arrival.slice(0, 10)
-               : mobileServiceDates[0];
+            : reportMode === "tdvec"
+              ? tdvecVisits[0].arrival.slice(0, 10)
+              : mobileServiceDates[0];
       const filename = reportMode === "06-air-compressor"
         ? `06_Air_Compressor_${outputDate}_${airServiceDateTime.slice(11, 16).replace(":", "")}.docx`
         : reportMode === "tdvec"
           ? `TDVEC_${outputDate}.docx`
-           : reportMode === "mobile-platform"
-             ? `Mobile_Platform_${outputDate}.docx`
-             : `${safeFilename(location)}_${outputDate}.docx`;
+          : reportMode === "mobile-platform"
+            ? `Mobile_Platform_${outputDate}.docx`
+            : `${safeFilename(location)}_${outputDate}.docx`;
       downloadBlob(outputBlob, filename);
       setStatus(`Report created: ${filename}`);
     } catch (error) {
@@ -1251,41 +1212,34 @@ function initializeApp() {
     };
   }
 
-  function buildMobileDateValues(serviceDateValues) {
-    const dates = serviceDateValues.map(parseDateOnly);
-    const checklistDates = dates.map(formatCompactDate);
+  function buildMobileDateValues(serviceDates) {
+    const dates = serviceDates.map(parseDateOnly);
     return {
-      checklistDate: checklistDates[0],
-      checklistDates,
-      groupedServiceDates: checklistDates.join(" ~ "),
+      checklistDate: formatCompactDate(dates[0]),
+      checklistDates: dates.map(formatCompactDate),
+      groupedServiceDates: dates.map(formatLongDate).join(" ~ "),
       groupedArrivalDates: "",
       groupedDepartureDates: "",
       groupedArrivalDateTimes: "",
-      groupedDepartureDateTimes: ""
+      groupedDepartureDateTimes: "",
+      model: elements.modelInput.value.trim()
     };
   }
 
-  async function generateIrrigationPackage({ serviceDate, location, supportingPhotos, pagePlan }) {
-    const coverFile = getSelectedTemplateFile();
-    const photoTemplateFile = getSelectedSecondaryTemplateFile();
-    const values = buildStandardDateValues([serviceDate]);
-    const formattedDate = formatStandardServiceDate(parseDateOnly(serviceDate));
+  async function generateIrrigationPumpReports({ coverTemplateFile, photoTemplateFile, serviceDate, location, supportingPhotos, pagePlan }) {
+    const formattedDate = formatLongDate(parseDateOnly(serviceDate));
+    const compactDate = formatCompactDate(parseDateOnly(serviceDate));
+    setStatus("Creating the Irrigation Pump cover and checklist...");
 
-    setStatus("Creating the Irrigation Pump cover and checklist report...");
-    const coverZip = await window.JSZip.loadAsync(await coverFile.arrayBuffer());
+    const coverZip = await window.JSZip.loadAsync(await coverTemplateFile.arrayBuffer());
     const coverDocumentFile = coverZip.file("word/document.xml");
-    if (!coverDocumentFile) throw new Error("The cover/checklist file is not a valid DOCX template.");
-    const coverReplacement = replaceTextPlaceholder(await coverDocumentFile.async("string"), "{{SERVICE_DATE}}", formattedDate);
-    if (!coverReplacement.count) throw new Error("The cover/checklist template is missing {{SERVICE_DATE}} placeholders.");
-    coverZip.file("word/document.xml", coverReplacement.xml);
-    const coverBytes = await coverZip.generateAsync({
-      type: "uint8array",
-      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      compression: "DEFLATE",
-      compressionOptions: { level: 6 }
-    });
+    if (!coverDocumentFile) throw new Error("The Irrigation Pump cover/checklist file is not a valid DOCX template.");
+    let coverDocumentXml = await coverDocumentFile.async("string");
+    coverDocumentXml = replaceTextPlaceholder(coverDocumentXml, "{{SERVICE_DATE}}", compactDate).xml;
+    coverZip.file("word/document.xml", coverDocumentXml);
+    const coverBytes = await coverZip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } });
 
-    setStatus("Creating the Irrigation Pump photo list...");
+    setStatus("Creating the Irrigation Pump photo report...");
     const photoZip = await window.JSZip.loadAsync(await photoTemplateFile.arrayBuffer());
     const documentPath = "word/document.xml";
     const relationshipsPath = "word/_rels/document.xml.rels";
@@ -1293,20 +1247,22 @@ function initializeApp() {
     const documentFile = photoZip.file(documentPath);
     const relationshipsFile = photoZip.file(relationshipsPath);
     const contentTypesFile = photoZip.file(contentTypesPath);
-    if (!documentFile || !relationshipsFile || !contentTypesFile) throw new Error("The photo-list file is not a valid DOCX template.");
+    if (!documentFile || !relationshipsFile || !contentTypesFile) throw new Error("The Irrigation Pump photo file is not a valid DOCX template.");
     let documentXml = await documentFile.async("string");
     let relationshipsXml = await relationshipsFile.async("string");
     let contentTypesXml = await contentTypesFile.async("string");
     const photoLayoutMetrics = getTemplatePhotoLayoutMetrics(documentXml);
-
-    for (const [placeholder, replacement] of Object.entries({
-      "{{SERVICE_DATE}}": values.groupedServiceDates,
-      "{{LOCATION}}": location,
-      "{{SUPPORTING_PHOTOS}}": supportingPhotos
-    })) {
-      documentXml = replaceTextPlaceholder(documentXml, placeholder, replacement).xml;
-    }
-    documentXml = removeTrailingEmptyParagraphsAfterPlaceholder(documentXml, "{{PHOTO_TABLE}}");
+    const values = {
+      checklistDate: compactDate,
+      groupedServiceDates: formattedDate,
+      groupedArrivalDates: "",
+      groupedDepartureDates: "",
+      groupedArrivalDateTimes: "",
+      groupedDepartureDateTimes: ""
+    };
+    documentXml = replaceTextPlaceholder(documentXml, "{{SERVICE_DATE}}", formattedDate).xml;
+    documentXml = replaceTextPlaceholder(documentXml, "{{LOCATION}}", location).xml;
+    documentXml = replaceTextPlaceholder(documentXml, "{{SUPPORTING_PHOTOS}}", supportingPhotos).xml;
 
     const imageRecords = [];
     for (let index = 0; index < photos.length; index += 1) {
@@ -1316,51 +1272,24 @@ function initializeApp() {
       const relationshipId = findAvailableRelationshipId(relationshipsXml, index);
       photoZip.file(`word/media/${mediaName}`, processed.bytes);
       relationshipsXml = addImageRelationship(relationshipsXml, relationshipId, mediaName);
-      imageRecords.push({
-        relationshipId,
-        width: processed.width,
-        height: processed.height,
-        caption: "",
-        airSection: "ac1"
-      });
+      imageRecords.push({ relationshipId, width: processed.width, height: processed.height, caption: "" });
     }
-
     contentTypesXml = ensureJpegContentType(contentTypesXml);
-    const photoContentXml = createStandardCustomPhotoPages(
-      imageRecords,
-      values,
-      location,
-      supportingPhotos,
-      pagePlan,
-      photoLayoutMetrics
-    );
-    const photoReplacement = replaceBlockPlaceholder(documentXml, "{{PHOTO_TABLE}}", photoContentXml);
-    if (!photoReplacement.replaced) throw new Error("The Irrigation Pump photo-list template is missing {{PHOTO_TABLE}}.");
-    documentXml = photoReplacement.xml;
-    photoZip.file(documentPath, documentXml);
+    const photoXml = createStandardCustomPhotoPages(imageRecords, values, location, supportingPhotos, pagePlan, photoLayoutMetrics);
+    const photoReplacement = replaceBlockPlaceholder(documentXml, "{{PHOTO_TABLE}}", photoXml);
+    if (!photoReplacement.replaced) throw new Error("The Irrigation Pump photo template is missing the {{PHOTO_TABLE}} placeholder.");
+    photoZip.file(documentPath, photoReplacement.xml);
     photoZip.file(relationshipsPath, relationshipsXml);
     photoZip.file(contentTypesPath, contentTypesXml);
-    const photoBytes = await photoZip.generateAsync({
-      type: "uint8array",
-      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      compression: "DEFLATE",
-      compressionOptions: { level: 6 }
-    });
+    const photoBytes = await photoZip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } });
 
-    const bundle = new window.JSZip();
-    const coverName = `Irrigation_Pump_Cover_Checklist_${serviceDate}.docx`;
-    const photoName = `Irrigation_Pump_Photos_${serviceDate}.docx`;
-    bundle.file(coverName, coverBytes);
-    bundle.file(photoName, photoBytes);
-    const packageName = `Irrigation_Pump_IRWUP-T1-01_02_${serviceDate}.zip`;
-    const packageBlob = await bundle.generateAsync({
-      type: "blob",
-      mimeType: "application/zip",
-      compression: "DEFLATE",
-      compressionOptions: { level: 6 }
-    });
-    downloadBlob(packageBlob, packageName);
-    setStatus(`Irrigation Pump package created: ${packageName}`);
+    const outputZip = new window.JSZip();
+    outputZip.file(`Irrigation_Pump_Cover_Checklist_${serviceDate}.docx`, coverBytes);
+    outputZip.file(`Irrigation_Pump_Photos_${serviceDate}.docx`, photoBytes);
+    const outputBlob = await outputZip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
+    const filename = `Irrigation_Pump_${serviceDate}.zip`;
+    downloadBlob(outputBlob, filename);
+    setStatus(`Reports created: ${filename}`);
   }
 
   function setStatus(message, isError = false) {
@@ -1410,67 +1339,21 @@ function replaceTextPlaceholderSequential(xml, placeholder, replacements) {
   return { xml: new XMLSerializer().serializeToString(documentNode), count };
 }
 
-function removeUnusedMobileChecklistBlocks(xml, keepCount) {
+function removeUnusedMobileChecklistBlocks(xml, checklistCount) {
   const documentNode = parseWordXml(xml);
   const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   const body = documentNode.getElementsByTagNameNS(ns, "body")[0];
-  if (!body) throw new Error("The Mobile Platform template has no Word document body.");
+  if (!body) return xml;
   const children = Array.from(body.children);
-  const checklistStarts = children
-    .map((node, index) => ({ node, index, text: node.textContent || "" }))
-    .filter(item => item.text.includes("升降台例行保養檢查表"));
-  if (checklistStarts.length < 5) {
-    throw new Error(`The Mobile Platform template must contain five checklist forms; found ${checklistStarts.length}.`);
-  }
-  if (!Number.isInteger(keepCount) || keepCount < 1 || keepCount > checklistStarts.length) {
-    throw new Error("Mobile Platform mode must keep between one and five checklists.");
-  }
-  const photoHeaderIndex = children.findIndex(node => (node.textContent || "").includes("{{SUPPORTING_PHOTOS}}"));
-  if (photoHeaderIndex < 0) throw new Error("The Mobile Platform template is missing the photo-section heading.");
-
-  if (keepCount < checklistStarts.length) {
-    const removeStart = checklistStarts[keepCount].index;
-    children.slice(removeStart, photoHeaderIndex).forEach(node => body.removeChild(node));
-  }
-
-  const updatedChildren = Array.from(body.children);
-  const photoHeader = updatedChildren.find(node => (node.textContent || "").includes("{{SUPPORTING_PHOTOS}}"));
-  if (photoHeader) {
-    const pageBreakParagraph = documentNode.createElementNS(ns, "w:p");
-    const run = documentNode.createElementNS(ns, "w:r");
-    const pageBreak = documentNode.createElementNS(ns, "w:br");
-    pageBreak.setAttributeNS(ns, "w:type", "page");
-    run.appendChild(pageBreak);
-    pageBreakParagraph.appendChild(run);
-    body.insertBefore(pageBreakParagraph, photoHeader);
-    const spacerParagraph = documentNode.createElementNS(ns, "w:p");
-    const paragraphProperties = documentNode.createElementNS(ns, "w:pPr");
-    const spacing = documentNode.createElementNS(ns, "w:spacing");
-    spacing.setAttributeNS(ns, "w:before", "0");
-    spacing.setAttributeNS(ns, "w:after", "0");
-    spacing.setAttributeNS(ns, "w:line", "720");
-    spacing.setAttributeNS(ns, "w:lineRule", "exact");
-    paragraphProperties.appendChild(spacing);
-    spacerParagraph.appendChild(paragraphProperties);
-    body.insertBefore(spacerParagraph, photoHeader);
-  }
-  return new XMLSerializer().serializeToString(documentNode);
-}
-
-function removeTrailingEmptyParagraphsAfterPlaceholder(xml, placeholder) {
-  const documentNode = parseWordXml(xml);
-  const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-  const paragraph = Array.from(documentNode.getElementsByTagNameNS(ns, "p"))
-    .find(item => (item.textContent || "").includes(placeholder));
-  if (!paragraph || !paragraph.parentNode) return xml;
-  let sibling = paragraph.nextSibling;
-  while (sibling) {
-    const next = sibling.nextSibling;
-    const localName = sibling.localName || sibling.nodeName.split(":").pop();
-    const hasVisibleContent = Boolean((sibling.textContent || "").trim()) ||
-      (sibling.getElementsByTagNameNS && sibling.getElementsByTagNameNS(ns, "drawing").length > 0);
-    if (localName === "p" && !hasVisibleContent) sibling.parentNode.removeChild(sibling);
-    sibling = next;
+  const starts = children
+    .map((node, index) => ({ node, index }))
+    .filter(item => item.node.textContent.includes("升降台例行保養檢查表"))
+    .map(item => item.index);
+  if (starts.length < 1 || checklistCount >= starts.length) return xml;
+  const photoStart = children.findIndex((node, index) => index > starts[starts.length - 1] && node.textContent.includes("{{SUPPORTING_PHOTOS}}"));
+  if (photoStart < 0) return xml;
+  for (let index = starts[checklistCount]; index < photoStart; index += 1) {
+    if (children[index] && children[index].parentNode === body) body.removeChild(children[index]);
   }
   return new XMLSerializer().serializeToString(documentNode);
 }
@@ -1834,10 +1717,10 @@ function createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode
   }
   if (reportMode === "mobile-platform") {
     return [
-      headerParagraph(`Supporting Photos: ${supportingPhotos}`, false, 22, 0),
-      headerParagraph(`Service date: ${values.groupedServiceDates}`, false, 22, 0),
-      headerParagraph(`Location: ${location}`, false, 22, 0),
-      headerParagraph(`Model : ${sectionName}`, false, 22, 0)
+      headerParagraph(`Supporting Photos: ${supportingPhotos}`, true, 24, 30),
+      headerParagraph(`Service Date: ${values.groupedServiceDates}`, false, 20, 15),
+      headerParagraph(`Model: ${sectionName || values.model || ""}`, false, 20, 15),
+      headerParagraph(`Location: ${location}`, false, 20, 120)
     ].join("");
   }
   return [

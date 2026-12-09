@@ -77,31 +77,8 @@
     .report-mode small { display: block; margin-top: 3px; color: var(--muted); font-weight: 500; line-height: 1.4; }
     .template-area { margin-bottom: 20px; }
     .template-selector { display: block; font-weight: 750; }
-    .template-selector + .template-selector { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-    .template-picker-row {
-      display: grid;
-      grid-template-columns: auto minmax(230px, 1fr) minmax(180px, 0.9fr);
-      align-items: center;
-      gap: 12px;
-      margin-top: 8px;
-    }
-    .template-picker-row button { align-self: stretch; }
-    .template-document-drop {
-      display: grid;
-      place-items: center;
-      min-height: 74px;
-      padding: 10px 14px;
-      border: 2px dashed var(--blue);
-      border-radius: 11px;
-      text-align: center;
-      background: var(--blue-soft);
-      cursor: pointer;
-      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-    }
-    .template-document-drop:hover { background: #dff2fc; }
-    .template-document-drop.dragging { transform: scale(1.012); border-color: var(--blue-dark); background: #cfeeff; }
-    .template-document-drop strong { display: block; font-size: 0.9rem; line-height: 1.25; }
-    .template-document-drop span { display: block; margin-top: 3px; color: var(--muted); font-size: 0.78rem; font-weight: 600; line-height: 1.25; }
+    .template-picker-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+    .template-picker-row button { flex: 0 0 auto; }
     .template-selection-name { min-width: 0; color: var(--muted); font-size: 0.92rem; font-weight: 600; overflow-wrap: anywhere; }
     .template-selection-name.selected { color: var(--blue-dark); }
     .visually-hidden {
@@ -124,7 +101,7 @@
     .visit-toolbar p { margin: 4px 0 0; }
     #visitRows, #tdvecVisitRows { display: grid; gap: 11px; }
     .visit-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 11px; align-items: end; padding: 12px; border: 1px solid #d7e5ef; border-radius: 12px; background: white; }
-    #serviceDateRows, #mobileDateRows { display: grid; gap: 11px; }
+    #serviceDateRows { display: grid; gap: 11px; }
     .service-date-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 11px; align-items: end; padding: 12px; border: 1px solid #d7e5ef; border-radius: 12px; background: white; }
     .visit-number { align-self: center; font-weight: 800; }
     .visit-row label, .service-date-row label { font-size: 0.88rem; }
@@ -198,11 +175,15 @@
     .information ul { margin: 0; padding-left: 20px; color: #36566f; line-height: 1.6; }
     [hidden] { display: none !important; }
 
+    .template-drop-zone { min-width: 220px; padding: 11px 14px; border: 2px dashed #7aaed1; border-radius: 10px; background: #eef8ff; color: #174f78; font-weight: 700; text-align: center; cursor: pointer; }
+    .template-drop-zone.dragging { border-color: #0b74b8; background: #dff2ff; }
+    .template-drop-zone:focus-visible { outline: 3px solid #4aa3df; outline-offset: 2px; }
+    .irrigation-template { margin-top: 14px; padding-top: 14px; border-top: 1px solid #dbe8f1; }
     @media (max-width: 820px) {
       .field-grid, .report-modes { grid-template-columns: 1fr; }
       .layout-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .page-plan-toolbar { align-items: stretch; flex-direction: column; }
-      .template-picker-row { grid-template-columns: 1fr; align-items: stretch; }
+      .template-picker-row { align-items: stretch; flex-direction: column; }
       .visit-row { grid-template-columns: 1fr 1fr; }
       .service-date-row { grid-template-columns: 1fr auto; }
       .visit-number { grid-column: 1 / -1; }
@@ -254,37 +235,30 @@
         </label>
         <label class="report-mode">
           <input id="irrigationReportMode" name="reportMode" type="radio" value="irrigation-pump">
-          <span>Irrigation Pump<small>Complete the cover/checklist and photo-list templates together for IRWUP-T1-01 &amp; 02.</small></span>
+          <span>Irrigation Pump<small>Use the cover/checklist and photo templates together with a custom photo page plan.</small></span>
         </label>
       </div>
 
       <div class="template-area">
         <div id="templateUploadArea" class="template-selector">
-          <span id="templateLabel">Word Template</span>
+          <span>Word Template</span>
           <div class="template-picker-row">
             <button id="chooseTemplateButton" class="secondary" type="button">Choose Word Template</button>
-            <div id="templateDropZone" class="template-document-drop" role="button" tabindex="0" aria-label="Drag and drop a Word DOCX template here, or press Enter to choose one">
-              <strong>Drag &amp; drop DOCX here</strong>
-              <span>or click this box to choose a document</span>
-            </div>
+            <div id="templateDropZone" class="template-drop-zone" role="button" tabindex="0" aria-label="Drop a Word template here or browse">Drop DOCX here or click to browse</div>
             <span id="templateSelectionName" class="template-selection-name" aria-live="polite">No template selected.</span>
             <input id="templateInput" class="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" tabindex="-1">
           </div>
           <span id="templateRequirement" class="template-help">Select a compatible DOCX template from your device.</span>
-          <span class="template-help">On supported browsers, only the Word Template picker reopens in the folder used for the previous DOCX selection. Photo and other file selections are not remembered by the app. Browsers do not expose the full local path to the web page.</span>
-        </div>
-        <div id="secondaryTemplateUploadArea" class="template-selector" hidden>
-          <span>Photo List Template</span>
-          <div class="template-picker-row">
-            <button id="chooseSecondaryTemplateButton" class="secondary" type="button">Choose Photo List Template</button>
-            <div id="secondaryTemplateDropZone" class="template-document-drop" role="button" tabindex="0" aria-label="Drag and drop the photo-list DOCX template here, or press Enter to choose one">
-              <strong>Drag &amp; drop photo-list DOCX here</strong>
-              <span>or click this box to choose a document</span>
+          <div id="irrigationPhotoTemplateArea" class="irrigation-template" hidden>
+            <span>Irrigation Pump Photo Template</span>
+            <div class="template-picker-row">
+              <button id="chooseIrrigationPhotoTemplateButton" class="secondary" type="button">Choose Photo Template</button>
+              <div id="irrigationPhotoTemplateDropZone" class="template-drop-zone" role="button" tabindex="0" aria-label="Drop the Irrigation Pump photo DOCX here or browse">Drop photo DOCX here or click to browse</div>
+              <span id="irrigationPhotoTemplateSelectionName" class="template-selection-name" aria-live="polite">No photo template selected.</span>
+              <input id="irrigationPhotoTemplateInput" class="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" tabindex="-1">
             </div>
-            <span id="secondaryTemplateSelectionName" class="template-selection-name" aria-live="polite">No photo template selected.</span>
-            <input id="secondaryTemplateInput" class="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" tabindex="-1">
           </div>
-          <span class="template-help">Choose Irrigation Pump PHOTOS.docx. Both Word templates use the same remembered Word-template folder; photo selections do not affect it.</span>
+          <span class="template-help">On supported browsers, only Word Template pickers reopen in the folder used for the last selected DOCX. Photo and other file selections are not remembered by the app. Browsers do not expose the full local path to the web page.</span>
         </div>
       </div>
 
@@ -340,20 +314,14 @@
           <div class="visit-toolbar">
             <div>
               <h3>Mobile Platform Service Dates</h3>
-              <p class="muted">Add one to five dates. The output keeps one checklist for each entered date.</p>
+              <p class="muted">Add one to five service dates. Each date fills its matching lift-platform checklist.</p>
             </div>
-            <button id="addMobileDateButton" class="small" type="button">+ Add Date</button>
+            <button id="addMobileServiceDateButton" class="small" type="button">+ Add Date</button>
           </div>
-          <div id="mobileDateRows"></div>
+          <div id="mobileServiceDateRows"></div>
         </div>
 
         <div id="irrigationDatePanel" class="visit-panel" hidden>
-          <div class="visit-toolbar">
-            <div>
-              <h3>Irrigation Pump Service Date</h3>
-              <p class="muted">The same date is used in the cover/checklist report and the photo list.</p>
-            </div>
-          </div>
           <div class="service-date-row">
             <div class="visit-number">Service</div>
             <label>Service Date
@@ -362,14 +330,14 @@
           </div>
         </div>
 
+        <label id="modelField" hidden>Model
+          <input id="model" type="text" placeholder="e.g. COMPACT 14AE" autocomplete="off">
+        </label>
         <label>Location
           <input id="location" type="text" placeholder="e.g. NGT1" autocomplete="off">
         </label>
         <label>Supporting Photos Name
           <input id="supportingPhotos" type="text" placeholder="Document name or reference" autocomplete="off">
-        </label>
-        <label id="modelField" hidden>Model
-          <input id="model" type="text" placeholder="e.g. COMPACT 14 AE" autocomplete="off">
         </label>
       </div>
 
@@ -443,8 +411,8 @@
         <li><strong>Six-photo layout:</strong> uses three rows and two columns, filling Photo 1-3 down the left column before Photo 4-6 down the right column.</li>
         <li><strong>06 Air Compressor:</strong> uses one service date/time for both compressor reports and keeps AC-1MF-01 and AC-2MF-01 photos in separate four-photo pages.</li>
         <li><strong>TDVEC:</strong> fills the report's Arrival and Department boxes, assigns one arrival date to each of the four lift-platform checklists, groups all service dates on photo pages, and prints four photos per page.</li>
-        <li><strong>Mobile Platform:</strong> supports one to five service dates, keeps one lift-platform checklist per date, combines the dates in the photo section, and repeats Supporting Photos, Service Date, Model, and the photo table on extra pages.</li>
-        <li><strong>Irrigation Pump:</strong> generates both the cover/checklist report and the separate photo list in one ZIP. Location is fixed as 將軍澳入境處 IRWUP-T1-01 &amp; 02. Choose the number of photo pages and exact photos on each page.</li>
+        <li><strong>Mobile Platform:</strong> supports one to five service dates, one checklist per date, a model field, grouped dates, and four photos per page.</li>
+        <li><strong>Irrigation Pump:</strong> processes both Word templates and packages the completed cover/checklist and photo report in one ZIP. Its photo pages use the same custom page plan as Standard mode.</li>
         <li>The photo review groups photos inside visible page boundaries and marks the first photo on every page. Filenames are not printed; optional captions are printed only when enabled.</li>
       </ul>
     </aside>
