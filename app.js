@@ -1572,14 +1572,9 @@ function createFixedFourPhotoPages(imageRecords, values, location, supportingPho
     : null;
   for (let start = 0; start < imageRecords.length; start += 4) {
     if (start > 0) {
-      if (reportMode === "mobile-platform") {
-        fragments.push(createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName)
-          .replace('<w:p><w:pPr>', '<w:p><w:pPr><w:pageBreakBefore/>'));
-      } else {
-        fragments.push(createPageBreakXml());
-        fragments.push(createHeaderSpacerXml());
-        fragments.push(createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName));
-      }
+      fragments.push(createPageBreakXml());
+      fragments.push(createHeaderSpacerXml());
+      fragments.push(createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName));
     }
     // The template's first photo page already contains its branded header and
     // metadata paragraphs. Use its smaller measured photo area only on that
@@ -1836,11 +1831,11 @@ function createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode
   }
   if (reportMode === "mobile-platform") {
     return [
-      headerParagraph(`Supporting Photos: ${supportingPhotos}`, true, 24, 30),
+      headerParagraph(`Supporting Photos: ${supportingPhotos}`, false, 20, 30),
       headerParagraph(`Service Date: ${values.groupedServiceDates}`, false, 20, 15),
-      headerParagraph(`Location: ${location}`, false, 20, 15),
-      headerParagraph(`Model: ${sectionName || values.model || ""}`, false, 20, 120)
-    ].join("").replaceAll('<w:p><w:pPr>', '<w:p><w:pPr><w:keepNext/><w:keepLines/>');
+      headerParagraph(`Model: ${sectionName || values.model || ""}`, false, 20, 15),
+      headerParagraph(`Location: ${location}`, false, 20, 120)
+    ].join("");
   }
   return [
     headerParagraph(`Supporting Photos: ${supportingPhotos}`, true, 24, 55),
