@@ -1,7 +1,7 @@
 "use strict";
 
 /*
- * PHOTO RECORD GENERATOR V33 - MOBILE PLATFORM MONTH-END DATE
+ * PHOTO RECORD GENERATOR V34 - MOBILE PLATFORM FIRST PHOTO PAGE FIT
  * Supported placeholders:
  * {{CHECKLIST_DATE}}, {{ARRIVAL_DATE}}, {{DEPARTURE_DATE}},
  * {{ARRIVAL_DATE_TIME}}, {{DEPARTURE_DATE_TIME}}, {{SERVICE_DATE}},
@@ -14,6 +14,8 @@ const STANDARD_PHOTO_TARGET_TWIPS = STANDARD_PHOTO_TARGET_CM * TWIPS_PER_CM;
 const CAPTION_FONT_HALF_POINTS = 20;
 const CAPTION_LINE_HEIGHT_TWIPS = 220;
 const CAPTION_IMAGE_GAP_TWIPS = 20;
+const MOBILE_FIRST_PHOTO_TOP_CLEARANCE_TWIPS = 240;
+const MOBILE_FIRST_PHOTO_HEIGHT_SCALE = 0.775;
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initializeApp, { once: true });
@@ -1082,6 +1084,13 @@ function initializeApp() {
         if ((reportMode === "tdvec" || reportMode === "mobile-platform") && placeholder === "{{SERVICE_DATE}}") continue;
         documentXml = replaceTextPlaceholder(documentXml, placeholder, replacement).xml;
       }
+      if (reportMode === "mobile-platform") {
+        // Word positions the first photo page slightly higher than LibreOffice.
+        // Reserve clearance below the branded header and keep the four metadata
+        // lines attached to the first table so that the 2 x 2 grid cannot be
+        // pushed or split unexpectedly.
+        documentXml = prepareMobileFirstPhotoPage(documentXml);
+      }
 
       const imageRecords = [];
       for (let index = 0; index < photos.length; index += 1) {
@@ -1409,6 +1418,68 @@ function replaceBlockPlaceholder(xml, placeholder, generatedXml) {
   return { xml: new XMLSerializer().serializeToString(documentNode), replaced: true };
 }
 
+function prepareMobileFirstPhotoPage(xml) {
+  const documentNode = parseWordXml(xml);
+  const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const paragraphs = Array.from(documentNode.getElementsByTagNameNS(ns, "p"));
+  const photoTableIndex = paragraphs.findIndex(paragraph => paragraph.textContent.includes("{{PHOTO_TABLE}}"));
+  if (photoTableIndex < 0) return xml;
+
+  const headerStartIndex = paragraphs.findIndex((paragraph, index) =>
+    index < photoTableIndex && paragraph.textContent.includes("Supporting Photos:")
+  );
+  if (headerStartIndex < 0) return xml;
+
+  const paragraphPropertyOrder = [
+    "pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl",
+    "numPr", "suppressLineNumbers", "pBdr", "shd", "tabs", "suppressAutoHyphens",
+    "kinsoku", "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE", "autoSpaceDN",
+    "bidi", "adjustRightInd", "snapToGrid", "spacing", "ind", "contextualSpacing",
+    "mirrorIndents", "suppressOverlap", "jc", "textDirection", "textAlignment",
+    "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange"
+  ];
+  const propertyRank = localName => {
+    const rank = paragraphPropertyOrder.indexOf(localName);
+    return rank < 0 ? paragraphPropertyOrder.length : rank;
+  };
+  const getOrCreateProperty = (properties, localName) => {
+    let child = Array.from(properties.children)
+      .find(node => node.namespaceURI === ns && node.localName === localName);
+    if (child) return child;
+    child = documentNode.createElementNS(ns, `w:${localName}`);
+    const insertBefore = Array.from(properties.children)
+      .find(node => propertyRank(node.localName) > propertyRank(localName));
+    if (insertBefore) properties.insertBefore(child, insertBefore);
+    else properties.appendChild(child);
+    return child;
+  };
+
+  for (let index = headerStartIndex; index < photoTableIndex; index += 1) {
+    const paragraph = paragraphs[index];
+    let properties = Array.from(paragraph.children)
+      .find(node => node.namespaceURI === ns && node.localName === "pPr");
+    if (!properties) {
+      properties = documentNode.createElementNS(ns, "w:pPr");
+      paragraph.insertBefore(properties, paragraph.firstChild);
+    }
+    getOrCreateProperty(properties, "keepNext");
+    getOrCreateProperty(properties, "keepLines");
+    if (index === headerStartIndex) {
+      const spacing = getOrCreateProperty(properties, "spacing");
+      const currentBefore = Number.parseInt(
+        spacing.getAttributeNS(ns, "before") || spacing.getAttribute("w:before") || "0",
+        10
+      );
+      spacing.setAttributeNS(ns, "w:before", String(Math.max(
+        Number.isFinite(currentBefore) ? currentBefore : 0,
+        MOBILE_FIRST_PHOTO_TOP_CLEARANCE_TWIPS
+      )));
+    }
+  }
+
+  return new XMLSerializer().serializeToString(documentNode);
+}
+
 async function normalizeImage(file, maxWidth, maxHeight) {
   const image = await loadImage(file);
   const scale = Math.min(1, maxWidth / image.naturalWidth, maxHeight / image.naturalHeight);
@@ -1475,7 +1546,7 @@ function createPhotoContentXml(imageRecords, values, location, supportingPhotos,
     return createFixedFourPhotoPages(imageRecords, values, location, supportingPhotos, reportMode, "TDVEC Lift Platform");
   }
   if (reportMode === "mobile-platform") {
-    return createFixedFourPhotoPages(imageRecords, values, location, supportingPhotos, reportMode, values.model || "");
+    return createFixedFourPhotoPages(imageRecords, values, location, supportingPhotos, reportMode, values.model || "", photoLayoutMetrics);
   }
   if (layout === "one-page") return createFitOnePageTable(imageRecords);
   const pageSize = layout === "4" ? 4 : layout === "6" ? 6 : 9;
@@ -1492,15 +1563,24 @@ function createPhotoContentXml(imageRecords, values, location, supportingPhotos,
   return fragments.join("");
 }
 
-function createFixedFourPhotoPages(imageRecords, values, location, supportingPhotos, reportMode, sectionName = "") {
+function createFixedFourPhotoPages(imageRecords, values, location, supportingPhotos, reportMode, sectionName = "", photoLayoutMetrics = null) {
   const fragments = [];
+  const firstPageTableHeight = reportMode === "mobile-platform"
+    ? Math.max(7200, Math.min(9000, Math.floor(
+      (photoLayoutMetrics || getDefaultPhotoLayoutMetrics()).firstPagePhotoHeight * MOBILE_FIRST_PHOTO_HEIGHT_SCALE
+    )))
+    : null;
   for (let start = 0; start < imageRecords.length; start += 4) {
     if (start > 0) {
       fragments.push(createPageBreakXml());
       fragments.push(createHeaderSpacerXml());
       fragments.push(createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName));
     }
-    fragments.push(createPhotoTable(imageRecords.slice(start, start + 4), 2, start, "4"));
+    // The template's first photo page already contains its branded header and
+    // metadata paragraphs. Use its smaller measured photo area only on that
+    // page; continuation pages retain the established four-photo dimensions.
+    const pageTableHeight = start === 0 ? firstPageTableHeight : null;
+    fragments.push(createPhotoTable(imageRecords.slice(start, start + 4), 2, start, "4", pageTableHeight));
   }
   return fragments.join("");
 }
@@ -1769,15 +1849,21 @@ function headerParagraph(text, bold, size, after) {
   return `<w:p><w:pPr><w:spacing w:before="0" w:after="${after}"/></w:pPr><w:r><w:rPr>${bold ? "<w:b/>" : ""}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`;
 }
 
-function createPhotoTable(imageRecords, columns, startingIndex, layout) {
+function createPhotoTable(imageRecords, columns, startingIndex, layout, tableHeightTwips = null) {
   if (layout === "6") {
     return createSixPhotoVerticalTable(imageRecords, startingIndex);
   }
 
   const tableWidth = 9000;
   const cellWidth = Math.floor(tableWidth / columns);
+  const rowHeightTwips = layout === "4" && Number.isFinite(tableHeightTwips)
+    ? Math.max(3000, Math.floor(tableHeightTwips / 2))
+    : null;
+  const firstPageMaxHeightEmu = rowHeightTwips
+    ? Math.max(1, Math.floor((rowHeightTwips - 120) * 635))
+    : null;
   const limits = layout === "4"
-    ? { width: 3800000, height: 3000000 }
+    ? { width: 3800000, height: firstPageMaxHeightEmu ? Math.min(3000000, firstPageMaxHeightEmu) : 3000000 }
     : { width: 2450000, height: 1900000 };
   const rows = [];
   for (let index = 0; index < imageRecords.length; index += columns) {
@@ -1788,7 +1874,10 @@ function createPhotoTable(imageRecords, columns, startingIndex, layout) {
         ? createPhotoCellXml(photo, startingIndex + index + column + 1, cellWidth, limits.width, limits.height)
         : createEmptyCellXml(cellWidth));
     }
-    rows.push(`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells.join("")}</w:tr>`);
+    const exactHeight = rowHeightTwips
+      ? `<w:trHeight w:val="${rowHeightTwips}" w:hRule="exact"/>`
+      : "";
+    rows.push(`<w:tr><w:trPr><w:cantSplit/>${exactHeight}</w:trPr>${cells.join("")}</w:tr>`);
   }
   return createTableXml(tableWidth, columns, cellWidth, rows);
 }
