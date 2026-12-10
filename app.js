@@ -1,11 +1,11 @@
 "use strict";
 
 /*
- * PHOTO RECORD GENERATOR V32 - SIX MODES AND MODE-SPECIFIC LOCATIONS
+ * PHOTO RECORD GENERATOR V33 - MOBILE PLATFORM MONTH-END DATE
  * Supported placeholders:
  * {{CHECKLIST_DATE}}, {{ARRIVAL_DATE}}, {{DEPARTURE_DATE}},
  * {{ARRIVAL_DATE_TIME}}, {{DEPARTURE_DATE_TIME}}, {{SERVICE_DATE}},
- * {{LOCATION}}, {{SUPPORTING_PHOTOS}}, {{MODEL}}, {{PHOTO_TABLE}}
+ * {{LAST_DATE_M}}, {{LOCATION}}, {{SUPPORTING_PHOTOS}}, {{MODEL}}, {{PHOTO_TABLE}}
  */
 
 const STANDARD_PHOTO_TARGET_CM = 6;
@@ -1044,13 +1044,28 @@ function initializeApp() {
         documentXml = sequentialReplacement.xml;
       } else if (reportMode === "mobile-platform") {
         documentXml = removeUnusedMobileChecklistBlocks(documentXml, values.checklistDates.length);
-        const checklistValues = values.checklistDates.flatMap(value => [value, value]);
-        const sequentialDates = [...checklistValues, values.groupedServiceDates];
-        const sequentialReplacement = replaceTextPlaceholderSequential(documentXml, "{{SERVICE_DATE}}", sequentialDates);
-        if (sequentialReplacement.count !== sequentialDates.length) {
-          throw new Error(`The Mobile Platform template must contain ${sequentialDates.length} {{SERVICE_DATE}} placeholders in the sample order; found ${sequentialReplacement.count}.`);
+        const serviceDatePlaceholderCount = countTextPlaceholderOccurrences(documentXml, "{{SERVICE_DATE}}");
+        const lastDatePlaceholderCount = countTextPlaceholderOccurrences(documentXml, "{{LAST_DATE_M}}");
+
+        // Current COMPACT 14AE templates contain one service date and one month-end
+        // date per checklist. Retain compatibility with the previous template, which
+        // contained two service-date placeholders per checklist and no month-end field.
+        const usesMonthEndTemplate = lastDatePlaceholderCount > 0;
+        const checklistServiceDates = usesMonthEndTemplate
+          ? values.checklistDates
+          : values.checklistDates.flatMap(value => [value, value]);
+        const sequentialDates = [...checklistServiceDates, values.groupedServiceDates];
+        if (serviceDatePlaceholderCount !== sequentialDates.length) {
+          throw new Error(`The Mobile Platform template must contain ${sequentialDates.length} {{SERVICE_DATE}} placeholders in the sample order; found ${serviceDatePlaceholderCount}.`);
         }
-        documentXml = sequentialReplacement.xml;
+        documentXml = replaceTextPlaceholderSequential(documentXml, "{{SERVICE_DATE}}", sequentialDates).xml;
+
+        if (usesMonthEndTemplate) {
+          if (lastDatePlaceholderCount !== values.lastDatesOfMonth.length) {
+            throw new Error(`The Mobile Platform template must contain ${values.lastDatesOfMonth.length} {{LAST_DATE_M}} placeholders in the checklist order; found ${lastDatePlaceholderCount}.`);
+          }
+          documentXml = replaceTextPlaceholderSequential(documentXml, "{{LAST_DATE_M}}", values.lastDatesOfMonth).xml;
+        }
       }
       const replacements = {
         "{{CHECKLIST_DATE}}": values.checklistDate,
@@ -1217,6 +1232,7 @@ function initializeApp() {
     return {
       checklistDate: formatCompactDate(dates[0]),
       checklistDates: dates.map(formatCompactDate),
+      lastDatesOfMonth: dates.map(date => formatCompactDate(getLastDateOfMonth(date))),
       groupedServiceDates: dates.map(formatLongDate).join(" ~ "),
       groupedArrivalDates: "",
       groupedDepartureDates: "",
@@ -1337,6 +1353,24 @@ function replaceTextPlaceholderSequential(xml, placeholder, replacements) {
     textNodes.slice(1).forEach(node => { node.textContent = ""; });
   }
   return { xml: new XMLSerializer().serializeToString(documentNode), count };
+}
+
+function countTextPlaceholderOccurrences(xml, placeholder) {
+  const documentNode = parseWordXml(xml);
+  const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  let count = 0;
+  for (const paragraph of Array.from(documentNode.getElementsByTagNameNS(ns, "p"))) {
+    let combined = Array.from(paragraph.getElementsByTagNameNS(ns, "t"))
+      .map(node => node.textContent || "")
+      .join("");
+    let index = combined.indexOf(placeholder);
+    while (index >= 0) {
+      count += 1;
+      combined = combined.slice(index + placeholder.length);
+      index = combined.indexOf(placeholder);
+    }
+  }
+  return count;
 }
 
 function removeUnusedMobileChecklistBlocks(xml, checklistCount) {
@@ -1896,6 +1930,10 @@ function formatCompactDate(date) {
   const day = String(date.getDate()).padStart(2, "0");
   const month = String(date.getMonth() + 1).padStart(2, "0");
   return `${day}/${month}/${date.getFullYear()}`;
+}
+
+function getLastDateOfMonth(date) {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
 }
 
 function formatDateTime(date) {
