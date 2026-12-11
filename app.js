@@ -1,7 +1,7 @@
 "use strict";
 
 /*
- * PHOTO RECORD GENERATOR V34 - MOBILE PLATFORM FIRST PHOTO PAGE FIT
+ * PHOTO RECORD GENERATOR V35 - MOBILE PLATFORM REPLACEMENT TEMPLATE
  * Supported placeholders:
  * {{CHECKLIST_DATE}}, {{ARRIVAL_DATE}}, {{DEPARTURE_DATE}},
  * {{ARRIVAL_DATE_TIME}}, {{DEPARTURE_DATE_TIME}}, {{SERVICE_DATE}},
@@ -389,7 +389,7 @@ function initializeApp() {
       "1-ngt1": "Select the 1-NGT1.docx template from your device.",
       "06-air-compressor": "Select the 06 Air Compressor DOCX template containing two reports and two {{PHOTO_TABLE}} placeholders.",
       tdvec: "Select the TDVEC lift-platform DOCX template containing four checklists and one {{PHOTO_TABLE}} placeholder.",
-      "mobile-platform": "Select the Mobile Platform DOCX template containing up to five checklists and one {{PHOTO_TABLE}} placeholder.",
+      "mobile-platform": "Select Mobile_Platform_COMPACT_14AE.docx. The replacement template contains up to five checklists and two prepared {{PHOTO_TABLE}} photo pages.",
       "irrigation-pump": "Select the Irrigation Pump cover/checklist template here, then select the photo template below."
     };
     elements.templateRequirement.textContent = requirements[mode];
@@ -1048,6 +1048,10 @@ function initializeApp() {
         documentXml = removeUnusedMobileChecklistBlocks(documentXml, values.checklistDates.length);
         const serviceDatePlaceholderCount = countTextPlaceholderOccurrences(documentXml, "{{SERVICE_DATE}}");
         const lastDatePlaceholderCount = countTextPlaceholderOccurrences(documentXml, "{{LAST_DATE_M}}");
+        const nativePhotoPageCount = countTextPlaceholderOccurrences(documentXml, "{{PHOTO_TABLE}}");
+        if (nativePhotoPageCount < 1) {
+          throw new Error("The Mobile Platform template must contain at least one {{PHOTO_TABLE}} placeholder.");
+        }
 
         // Current COMPACT 14AE templates contain one service date and one month-end
         // date per checklist. Retain compatibility with the previous template, which
@@ -1056,7 +1060,10 @@ function initializeApp() {
         const checklistServiceDates = usesMonthEndTemplate
           ? values.checklistDates
           : values.checklistDates.flatMap(value => [value, value]);
-        const sequentialDates = [...checklistServiceDates, values.groupedServiceDates];
+        const sequentialDates = [
+          ...checklistServiceDates,
+          ...Array.from({ length: nativePhotoPageCount }, () => values.groupedServiceDates)
+        ];
         if (serviceDatePlaceholderCount !== sequentialDates.length) {
           throw new Error(`The Mobile Platform template must contain ${sequentialDates.length} {{SERVICE_DATE}} placeholders in the sample order; found ${serviceDatePlaceholderCount}.`);
         }
@@ -1084,7 +1091,7 @@ function initializeApp() {
         if ((reportMode === "tdvec" || reportMode === "mobile-platform") && placeholder === "{{SERVICE_DATE}}") continue;
         documentXml = replaceTextPlaceholder(documentXml, placeholder, replacement).xml;
       }
-      if (reportMode === "mobile-platform") {
+      if (reportMode === "mobile-platform" && countTextPlaceholderOccurrences(documentXml, "{{PHOTO_TABLE}}") === 1) {
         // Word positions the first photo page slightly higher than LibreOffice.
         // Reserve clearance below the branded header and keep the four metadata
         // lines attached to the first table so that the 2 x 2 grid cannot be
@@ -1123,6 +1130,15 @@ function initializeApp() {
           documentXml = replacement.xml;
         }
         if (documentXml.includes("{{PHOTO_TABLE}}")) throw new Error("The 06 Air Compressor template contains more than two {{PHOTO_TABLE}} placeholders.");
+      } else if (reportMode === "mobile-platform" && countTextPlaceholderOccurrences(documentXml, "{{PHOTO_TABLE}}") > 1) {
+        documentXml = fillMobileNativePhotoPages(
+          documentXml,
+          imageRecords,
+          values,
+          location,
+          supportingPhotos,
+          photoLayoutMetrics
+        );
       } else {
         const photoXml = createPhotoContentXml(
           imageRecords,
@@ -1401,6 +1417,45 @@ function removeUnusedMobileChecklistBlocks(xml, checklistCount) {
   return new XMLSerializer().serializeToString(documentNode);
 }
 
+function removeUnusedMobileNativePhotoPages(xml, keepPageCount) {
+  const documentNode = parseWordXml(xml);
+  const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const body = documentNode.getElementsByTagNameNS(ns, "body")[0];
+  if (!body) return xml;
+
+  const children = Array.from(body.children);
+  const placeholderIndices = children
+    .map((node, index) => ({ node, index }))
+    .filter(item => item.node.textContent.includes("{{PHOTO_TABLE}}"))
+    .map(item => item.index);
+  if (keepPageCount >= placeholderIndices.length) return xml;
+
+  const firstUnusedPlaceholderIndex = placeholderIndices[Math.max(0, keepPageCount)];
+  const previousPlaceholderIndex = keepPageCount > 0 ? placeholderIndices[keepPageCount - 1] : -1;
+  let removalStartIndex = firstUnusedPlaceholderIndex;
+
+  for (let index = firstUnusedPlaceholderIndex; index > previousPlaceholderIndex; index -= 1) {
+    const node = children[index];
+    const pageBreakBefore = Array.from(node.getElementsByTagNameNS(ns, "pageBreakBefore")).length > 0;
+    const explicitPageBreak = Array.from(node.getElementsByTagNameNS(ns, "br")).some(br =>
+      (br.getAttributeNS(ns, "type") || br.getAttribute("w:type")) === "page"
+    );
+    if (pageBreakBefore || explicitPageBreak) {
+      removalStartIndex = index;
+      break;
+    }
+  }
+
+  for (let index = removalStartIndex; index < children.length; index += 1) {
+    const node = children[index];
+    if (!node || node.parentNode !== body) continue;
+    // Keep the document section and body-level bookmark boundaries intact.
+    if (node.namespaceURI === ns && ["sectPr", "bookmarkStart", "bookmarkEnd"].includes(node.localName)) continue;
+    body.removeChild(node);
+  }
+  return new XMLSerializer().serializeToString(documentNode);
+}
+
 function replaceBlockPlaceholder(xml, placeholder, generatedXml) {
   const documentNode = parseWordXml(xml);
   const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -1563,6 +1618,72 @@ function createPhotoContentXml(imageRecords, values, location, supportingPhotos,
   return fragments.join("");
 }
 
+function fillMobileNativePhotoPages(documentXml, imageRecords, values, location, supportingPhotos, photoLayoutMetrics = null) {
+  const nativePageCount = countTextPlaceholderOccurrences(documentXml, "{{PHOTO_TABLE}}");
+  if (nativePageCount < 2) {
+    throw new Error("The replacement Mobile Platform template must contain two prepared {{PHOTO_TABLE}} photo pages.");
+  }
+
+  const requiredNativePages = Math.min(nativePageCount, Math.max(1, Math.ceil(imageRecords.length / 4)));
+  let resultXml = removeUnusedMobileNativePhotoPages(documentXml, requiredNativePages);
+  const metrics = photoLayoutMetrics || getDefaultPhotoLayoutMetrics();
+  const nativeTableHeight = Math.max(7200, Math.min(9000, Math.floor(
+    metrics.firstPagePhotoHeight * MOBILE_FIRST_PHOTO_HEIGHT_SCALE
+  )));
+
+  for (let pageIndex = 0; pageIndex < requiredNativePages; pageIndex += 1) {
+    const start = pageIndex * 4;
+    let pageXml = createPhotoTable(
+      imageRecords.slice(start, start + 4),
+      2,
+      start,
+      "4",
+      nativeTableHeight
+    );
+
+    if (pageIndex === requiredNativePages - 1 && imageRecords.length > requiredNativePages * 4) {
+      pageXml += createMobileContinuationPhotoPages(
+        imageRecords.slice(requiredNativePages * 4),
+        requiredNativePages * 4,
+        values,
+        location,
+        supportingPhotos,
+        metrics
+      );
+    }
+
+    const replacement = replaceBlockPlaceholder(resultXml, "{{PHOTO_TABLE}}", pageXml);
+    if (!replacement.replaced) {
+      throw new Error("The replacement Mobile Platform template has fewer usable {{PHOTO_TABLE}} placeholders than expected.");
+    }
+    resultXml = replacement.xml;
+  }
+
+  if (resultXml.includes("{{PHOTO_TABLE}}")) {
+    throw new Error("The replacement Mobile Platform template contains an unused {{PHOTO_TABLE}} placeholder.");
+  }
+  return resultXml;
+}
+
+function createMobileContinuationPhotoPages(imageRecords, startingIndex, values, location, supportingPhotos, photoLayoutMetrics = null) {
+  const fragments = [];
+  const metrics = photoLayoutMetrics || getDefaultPhotoLayoutMetrics();
+  const tableHeight = Math.max(7200, Math.min(9000, Math.floor(
+    metrics.repeatedPagePhotoHeight * MOBILE_FIRST_PHOTO_HEIGHT_SCALE
+  )));
+  for (let offset = 0; offset < imageRecords.length; offset += 4) {
+    fragments.push(createPhotoPageHeaderXml(values, location, supportingPhotos, "mobile-platform", values.model || ""));
+    fragments.push(createPhotoTable(
+      imageRecords.slice(offset, offset + 4),
+      2,
+      startingIndex + offset,
+      "4",
+      tableHeight
+    ));
+  }
+  return fragments.join("");
+}
+
 function createFixedFourPhotoPages(imageRecords, values, location, supportingPhotos, reportMode, sectionName = "", photoLayoutMetrics = null) {
   const fragments = [];
   const firstPageTableHeight = reportMode === "mobile-platform"
@@ -1572,9 +1693,15 @@ function createFixedFourPhotoPages(imageRecords, values, location, supportingPho
     : null;
   for (let start = 0; start < imageRecords.length; start += 4) {
     if (start > 0) {
-      fragments.push(createPageBreakXml());
-      fragments.push(createHeaderSpacerXml());
-      fragments.push(createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName));
+      if (reportMode === "mobile-platform") {
+        // Put the page break directly on the first metadata paragraph. This
+        // prevents an orphaned header or spacer from landing over the footer.
+        fragments.push(createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName));
+      } else {
+        fragments.push(createPageBreakXml());
+        fragments.push(createHeaderSpacerXml());
+        fragments.push(createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode, sectionName));
+      }
     }
     // The template's first photo page already contains its branded header and
     // metadata paragraphs. Use its smaller measured photo area only on that
@@ -1831,10 +1958,10 @@ function createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode
   }
   if (reportMode === "mobile-platform") {
     return [
-      headerParagraph(`Supporting Photos: ${supportingPhotos}`, false, 20, 30),
-      headerParagraph(`Service Date: ${values.groupedServiceDates}`, false, 20, 15),
-      headerParagraph(`Model: ${sectionName || values.model || ""}`, false, 20, 15),
-      headerParagraph(`Location: ${location}`, false, 20, 120)
+      headerParagraph(`Supporting Photos: ${supportingPhotos}`, false, 20, 15, { pageBreakBefore: true, keepNext: true }),
+      headerParagraph(`Service date: ${values.groupedServiceDates}`, false, 20, 15, { keepNext: true }),
+      headerParagraph(`Location: ${location}`, false, 20, 15, { keepNext: true }),
+      headerParagraph(`Model : ${sectionName || values.model || ""}`, false, 20, 60, { keepNext: true })
     ].join("");
   }
   return [
@@ -1845,8 +1972,9 @@ function createPhotoPageHeaderXml(values, location, supportingPhotos, reportMode
   ].join("");
 }
 
-function headerParagraph(text, bold, size, after) {
-  return `<w:p><w:pPr><w:spacing w:before="0" w:after="${after}"/></w:pPr><w:r><w:rPr>${bold ? "<w:b/>" : ""}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`;
+function headerParagraph(text, bold, size, after, options = {}) {
+  const pagination = `${options.pageBreakBefore ? "<w:pageBreakBefore/>" : ""}${options.keepNext ? "<w:keepNext/><w:keepLines/>" : ""}`;
+  return `<w:p><w:pPr>${pagination}<w:spacing w:before="0" w:after="${after}"/></w:pPr><w:r><w:rPr>${bold ? "<w:b/>" : ""}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`;
 }
 
 function createPhotoTable(imageRecords, columns, startingIndex, layout, tableHeightTwips = null) {
